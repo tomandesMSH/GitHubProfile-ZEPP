@@ -52,7 +52,7 @@
   .bezel { background: #2b2b2b; padding: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.18); }
   .bezel.square { border-radius: 54px; }
   .bezel.round { border-radius: 50%; padding: 18px; }
-  .screen { position: relative; overflow: hidden; background: #000; transform-origin: top left; touch-action: pan-y; user-select: none; cursor: grab; }
+  .screen { position: relative; overflow-x: hidden; overflow-y: auto; scrollbar-width: none; background: #000; transform-origin: top left; touch-action: pan-y; user-select: none; cursor: grab; }
   .screen.square { border-radius: 52px; }
   .screen.round { border-radius: 50%; }
   .w { position: absolute; display: flex; align-items: center; justify-content: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #fff; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
@@ -64,6 +64,12 @@
   .btn[disabled] { cursor: default; }
   .avatar { position: absolute; object-fit: cover; }
   .qr { position: absolute; image-rendering: pixelated; }
+  .screen::-webkit-scrollbar { display: none; }
+  .toast { position: absolute; left: 50%; transform: translateX(-50%); background: #30363d; color: #fff; border-radius: 999px; white-space: nowrap; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; pointer-events: none; animation: toast 2.4s ease forwards; z-index: 5; }
+  @keyframes toast { 0% { opacity: 0 } 8% { opacity: 1 } 85% { opacity: 1 } 100% { opacity: 0 } }
+  .bezel.buzz { animation: buzz .09s linear 5; }
+  @keyframes buzz { 0%, 100% { translate: 0 } 25% { translate: -3px 0 } 75% { translate: 3px 0 } }
+  @media (prefers-reduced-motion: reduce) { .bezel.buzz { animation: none; } }
   .stage-hint { width: 100%; text-align: center; font-size: 13px; color: var(--muted); margin: -12px 0 0; }
 
   .controls { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 20px; }
@@ -102,7 +108,7 @@
 <main>
   <header>
     <h1>GitHub Profile</h1>
-    <p>Your GitHub profile on your wrist. A Zepp OS mini-app that shows your avatar, followers and contributions, a scrollable contribution heatmap, and a QR code that links to your profile.</p>
+    <p>Your GitHub profile on your wrist. A Zepp OS mini-app that shows your avatar, followers, stars and contributions, a scrollable contribution heatmap, your repositories with their build status, and a QR code for your profile or any repo.</p>
     <div class="links">
       <a href="https://github.com/tomandesMSH/GitHubProfile-ZEPP">Source on GitHub</a>
       <a href="#install">Install</a>
@@ -114,13 +120,14 @@
 
     <form class="controls" id="controls" onsubmit="return false">
       <h3>Try it</h3>
-      <p class="hint">Change the profile to see how the watch screens react. Tap the buttons on the watch, or swipe left on the profile for the QR code.</p>
+      <p class="hint">Change the profile to see how the watch screens react. Tap the buttons and repos on the watch, swipe left on the profile or a repo for its QR code, and swipe right to go back.</p>
 
       <div class="field">
         <label>Screen</label>
         <div class="seg" id="views">
           <button type="button" data-view="profile">Profile</button>
           <button type="button" data-view="details">Details</button>
+          <button type="button" data-view="repos">Repos</button>
           <button type="button" data-view="qr">QR code</button>
         </div>
       </div>
@@ -143,12 +150,22 @@
       </div>
       <hr>
       <div class="field">
+        <label for="changes">Since last check</label>
+        <select id="changes">
+          <option value="news">New stars and an issue</option>
+          <option value="failed">A build failed</option>
+          <option value="none">No changes</option>
+          <option value="first">First sync</option>
+        </select>
+      </div>
+      <div class="field">
         <label for="state">Status</label>
         <select id="state">
           <option value="ok">Synced</option>
           <option value="syncing">Syncing</option>
           <option value="phone">Phone not reachable</option>
           <option value="failed">Sync failed</option>
+          <option value="limited">Rate limited</option>
         </select>
       </div>
     </form>
@@ -158,11 +175,11 @@
   <div class="cols">
     <div class="card">
       <h3>Watch</h3>
-      <p>The profile syncs when you open the app or tap Refresh. Details shows the full year as a heatmap: the crown scrolls by week, the buttons by four. Swipe left for a QR code to your profile.</p>
+      <p>The profile syncs when you open the app or tap Refresh, and shows what changed since the last check. A new issue or a failed build makes the watch vibrate. Details shows the full year as a heatmap, and Repos lists your repositories with their GitHub Actions status. Swipe left for a QR code.</p>
     </div>
     <div class="card">
       <h3>Phone</h3>
-      <p>The side service in the Zepp app calls <code>api.github.com/graphql</code> with your token, then converts your avatar for the watch and sends a compact copy of the data.</p>
+      <p>The side service in the Zepp app makes one <code>api.github.com/graphql</code> request for the profile, stars and repos, plus one Actions request per repo, cached so unchanged repos don't count against the rate limit. It compares the counts with the previous sync and sends the watch a compact copy.</p>
     </div>
     <div class="card">
       <h3>Private</h3>
@@ -195,7 +212,7 @@ zeus preview</pre>
     </li>
     <li>
       <strong>Add your username and token</strong>
-      <p>In the Zepp app go to Profile → your watch → App Settings → GitHub Profile, then enter your username and paste the token. Open the app on the watch and it syncs.</p>
+      <p>In the Zepp app go to Profile → your watch → App Settings → GitHub Profile, then enter your username and paste the token. Under <em>Repositories</em>, tap <em>Pin</em> next to the repos you want on the watch, or leave it empty to follow your 5 most recently pushed. Open the app on the watch and it syncs.</p>
     </li>
   </ol>
 
@@ -338,7 +355,9 @@ const LEVEL_COLORS = ['#161b22', '#0e4429', '#006d32', '#26a641', '#39d353']
 const C = {
   text: '#ffffff', muted: '#8b949e', accent: '#39d353', card: '#161b22', border: '#30363d',
   button: '#21262d', primary: '#238636', error: '#f85149', disabledBg: '#0d1117', disabledText: '#484f58',
+  grey: '#6e7681', star: '#e3b341',
 }
+const STAR = '★'
 
 function hash(str) {
   let h = 2166136261
@@ -380,6 +399,46 @@ function makeCalendar(login, activity) {
   }
   while (levels.length % 7) levels += 'x'
   return { levels, start: iso(start), total, ytd, year }
+}
+
+const ISSUE_TITLES = [
+  'Crash when the phone is out of range', 'Add dark mode to the settings page', 'Heatmap labels overlap on small screens',
+  'Support Amazfit Balance 2', 'Refresh stays disabled after a timeout', 'Typo in README', 'Show private contributions',
+  'Avatar does not update after changing it', 'Add Czech translation', 'Crown scrolling is too fast',
+]
+const REPO_POOL = ['api', 'cli', 'website', 'dotfiles', 'notes', 'playground', 'toolkit', 'bot', 'docs', 'app']
+const RUNS = [['ok', 'success'], ['fail', 'failure'], ['ok', 'success'], ['run', 'in_progress'], ['none', '']]
+const AGES = [2 * 36e5, 26 * 36e5, 4 * DAY_MS, 12 * DAY_MS, 40 * DAY_MS]
+
+// Five believable repos, stable per username; one of each build state.
+function makeRepos(login) {
+  const rand = rng(hash((login || 'x') + '#repos'))
+  let names = REPO_POOL.slice().sort(() => rand() - 0.5).slice(0, 5)
+  if ((login || '').toLowerCase() === 'tomandesmsh') names = ['GitHubProfile-ZEPP', 'TokenCheck-ZEPP', 'dotfiles', 'website', 'zepp-samples']
+  return names.map((n, k) => {
+    const s = Math.floor(rand() * rand() * 300)
+    const i = Math.floor(rand() * 9)
+    const first = i + Math.floor(rand() * 40)
+    const titles = ISSUE_TITLES.slice().sort(() => rand() - 0.5)
+    return {
+      id: login + '/' + n, n, o: login, s, f: Math.floor(s * 0.12 * rand()), i, p: Math.floor(rand() * 4),
+      t: Date.now() - AGES[k], r: RUNS[k][0], rc: RUNS[k][1],
+      li: Array.from({ length: Math.min(3, i) }, (_, j) => [first - j, titles[j]]),
+    }
+  })
+}
+
+const RUN_LABELS = { success: 'Passing', failure: 'Failing', in_progress: 'Running' }
+const runLabel = (r, rc) => (r === 'none' && !rc ? 'No runs' : RUN_LABELS[rc] || 'Unknown')
+const runColor = (r) => (r === 'ok' ? C.accent : r === 'fail' ? C.error : C.grey)
+function timeAgo(ms) {
+  const min = Math.max(0, Math.floor((Date.now() - ms) / 60000))
+  if (min < 1) return 'just now'
+  if (min < 60) return min + ' min ago'
+  const h = Math.floor(min / 60)
+  if (h < 24) return h + ' h ago'
+  const d = Math.floor(h / 24)
+  return d < 30 ? d + ' d ago' : d < 365 ? Math.floor(d / 30) + ' mo ago' : Math.floor(d / 365) + ' y ago'
 }
 
 const totalWeeks = (levels) => Math.ceil(levels.length / 7)
@@ -463,8 +522,9 @@ function profileLayout(s) {
     const m = Math.round(w * 0.06), top = Math.round(h * 0.05), A = Math.round(w * 0.21)
     const textX = m + A + Math.round(w * 0.04), textW = w - textX - m
     const statsY = top + A + Math.round(h * 0.035), cardH = Math.round(h * 0.16), gap = Math.round(w * 0.03)
-    const cardW = Math.floor((w - 2 * m - gap) / 2), btnH = Math.round(h * 0.11), btnY = h - m - btnH
-    const gridTop = statsY + cardH + Math.round(h * 0.035)
+    const cardW = Math.floor((w - 2 * m - 2 * gap) / 3), btnH = Math.round(h * 0.11), btnY = h - m - btnH
+    const changesY = statsY + cardH + Math.round(h * 0.012), changesH = Math.round(h * 0.06)
+    const gridTop = changesY + changesH + Math.round(h * 0.015)
     let pitch = Math.max(8, Math.floor(w * 0.05))
     while (pitch > 8 && gridTop + 7 * pitch > btnY - Math.round(h * 0.03)) pitch--
     const cellGap = Math.max(2, Math.round(pitch * 0.16))
@@ -475,8 +535,9 @@ function profileLayout(s) {
       name: { x: textX, y: top, w: textW, h: Math.round(A * 0.42), size: font(s, 0.068), align: 'left' },
       login: { x: textX, y: top + Math.round(A * 0.42), w: textW, h: Math.round(A * 0.3), size: font(s, 0.045), align: 'left' },
       status: { x: textX, y: top + Math.round(A * 0.72), w: textW, h: Math.round(A * 0.28), size: font(s, 0.036), align: 'left' },
-      cards: [{ x: m, y: statsY, w: cardW, h: cardH }, { x: m + cardW + gap, y: statsY, w: cardW, h: cardH }],
-      numSize: font(s, 0.08), capSize: font(s, 0.036),
+      cards: [0, 1, 2].map((i) => ({ x: m + i * (cardW + gap), y: statsY, w: cardW, h: cardH })),
+      numSize: font(s, 0.07), capSize: font(s, 0.036),
+      changes: { x: m, y: changesY, w: w - 2 * m, h: changesH, size: font(s, 0.04) },
       grid: { x: Math.round((w - gridW) / 2), y: gridTop, weeks, pitch, cell: pitch - cellGap },
       buttons: [{ x: m, y: btnY, w: btnW, h: btnH }, { x: m + btnW + gap, y: btnY, w: btnW, h: btnH }],
       btnSize: font(s, 0.045),
@@ -489,15 +550,16 @@ function profileLayout(s) {
   y += Math.round(h * 0.075)
   const login = { x: textX, y, w: textW, h: Math.round(h * 0.06), size: font(s, 0.045) }
   y += Math.round(h * 0.075)
-  const cardW = Math.round(w * 0.33), cardH = Math.round(h * 0.15), gap = Math.round(w * 0.03)
+  const cardW = Math.round(w * 0.26), cardH = Math.round(h * 0.15), gap = Math.round(w * 0.025), btnW = Math.round(w * 0.33)
   const btnY = Math.round(h * 0.71), btnH = Math.round(h * 0.11), statusW = Math.round(w * 0.56)
   return {
     avatar: { x: Math.round((w - A) / 2), y: avatarY, w: A, h: A },
     name, login,
     status: { x: Math.round((w - statusW) / 2), y: btnY + btnH + Math.round(h * 0.02), w: statusW, h: Math.round(h * 0.06), size: font(s, 0.036) },
-    cards: [{ x: Math.round(w / 2 - gap / 2 - cardW), y, w: cardW, h: cardH }, { x: Math.round(w / 2 + gap / 2), y, w: cardW, h: cardH }],
-    numSize: font(s, 0.07), capSize: font(s, 0.036), grid: null,
-    buttons: [{ x: Math.round(w / 2 - gap / 2 - cardW), y: btnY, w: cardW, h: btnH }, { x: Math.round(w / 2 + gap / 2), y: btnY, w: cardW, h: btnH }],
+    cards: [-1, 0, 1].map((i) => ({ x: Math.round(w / 2 - cardW / 2 + i * (cardW + gap)), y, w: cardW, h: cardH })),
+    numSize: font(s, 0.06), capSize: font(s, 0.034), grid: null,
+    changes: { x: textX, y: y + cardH, w: textW, h: btnY - y - cardH, size: font(s, 0.038) },
+    buttons: [{ x: Math.round(w / 2 - gap / 2 - btnW), y: btnY, w: btnW, h: btnH }, { x: Math.round(w / 2 + gap / 2), y: btnY, w: btnW, h: btnH }],
     btnSize: font(s, 0.045),
   }
 }
@@ -507,6 +569,15 @@ const STATUS = {
   syncing: () => ({ text: 'Syncing…', error: false }),
   phone: () => ({ text: 'Phone not reachable', error: true }),
   failed: () => ({ text: 'Sync failed', error: true }),
+  limited: () => ({ text: 'Rate limited until ' + new Date(Date.now() + 42 * 6e4).toTimeString().slice(0, 5), error: true }),
+}
+
+// The changes line under the stat cards, and the toast a fresh sync shows.
+const CHANGES = {
+  news: () => ({ text: '+3 ' + STAR + ' · 1 new issue', color: C.accent, alert: true }),
+  failed: () => ({ text: '+1 ' + STAR + ' · 1 failed build', color: C.error, alert: true }),
+  none: () => ({ text: 'No changes since ' + new Date(Date.now() - 20 * 6e4).toTimeString().slice(0, 5), color: C.muted }),
+  first: () => ({ text: 'First check: changes show from the next sync', color: C.muted }),
 }
 
 function drawProfile(scr, s, st, go) {
@@ -536,7 +607,10 @@ function drawProfile(scr, s, st, go) {
     label(scr, { x: b.x, y: b.y + numH, w: b.w, h: b.h - numH - Math.round(b.h * 0.06) }, L.capSize, cap, C.muted)
   }
   stat(L.cards[0], C.text, formatCount(st.followers), 'followers')
-  stat(L.cards[1], C.accent, formatCount(st.cal.ytd), 'in ' + st.cal.year)
+  stat(L.cards[1], C.star, formatCount(st.stars), 'stars')
+  stat(L.cards[2], C.accent, formatCount(st.cal.ytd), 'in ' + st.cal.year)
+  const ch = CHANGES[st.changes]()
+  label(scr, L.changes, L.changes.size, ch.text, ch.color)
 
   if (L.grid) grid(scr, L.grid, st.cal.levels, firstWeek(st.cal.levels, L.grid.weeks, 0))
 
@@ -548,9 +622,10 @@ function heatmapLayout(s) {
   const { w, h, round } = s
   const m = Math.round(w * (round ? 0.11 : 0.06)), top = Math.round(h * (round ? 0.09 : 0.05))
   const titleH = Math.round(h * 0.075), subH = Math.round(h * 0.055), headerBottom = top + titleH + subH
-  const btnH = Math.round(h * 0.11), btnGap = Math.round(w * 0.03)
-  const btnW = round ? Math.round(w * 0.27) : Math.floor((w - 2 * m - btnGap) / 2)
+  const btnH = Math.round(h * 0.11), btnGap = Math.round(w * 0.025)
   const btnY = round ? Math.round(h * 0.75) : h - Math.round(w * 0.06) - btnH
+  const rowW = round ? Math.round(w * 0.66) : w - 2 * m, arrowW = Math.round(rowW * 0.22)
+  const midW = rowW - 2 * arrowW - 2 * btnGap, rowX = Math.round((w - rowW) / 2)
   const weeks = round ? (w < 420 ? 13 : 14) : w < 360 ? 14 : 16
   const dowW = Math.round(w * 0.055)
   const gridSpace = round ? Math.round(w * 0.78) - dowW : w - 2 * m - dowW
@@ -563,9 +638,11 @@ function heatmapLayout(s) {
   return {
     m, top, titleH, subH, round, weeks, pitch, cell, gridX, gridY, gridW, gridH, dowW, monthH,
     legendY: gridY + gridH + legendGap, legendH,
-    buttons: round
-      ? [{ x: Math.round(w / 2 - btnGap / 2 - btnW), y: btnY, w: btnW, h: btnH }, { x: Math.round(w / 2 + btnGap / 2), y: btnY, w: btnW, h: btnH }]
-      : [{ x: m, y: btnY, w: btnW, h: btnH }, { x: m + btnW + btnGap, y: btnY, w: btnW, h: btnH }],
+    buttons: {
+      older: { x: rowX, y: btnY, w: arrowW, h: btnH },
+      repos: { x: rowX + arrowW + btnGap, y: btnY, w: midW, h: btnH },
+      newer: { x: rowX + rowW - arrowW, y: btnY, w: arrowW, h: btnH },
+    },
   }
 }
 
@@ -605,8 +682,74 @@ function drawHeatmap(scr, s, st, go) {
   label(scr, { x: legendX + wordW + lgGap + LEVEL_COLORS.length * (lg + lgGap), y: L.legendY - 4, w: wordW, h: lg + 8 }, small, 'More', C.muted, 'left')
 
   const btnSize = font(s, 0.045)
-  button(scr, L.buttons[0], btnSize, '‹ Older', { enabled: offset < maxOffset(levels, L.weeks), onTap: () => go('older') })
-  button(scr, L.buttons[1], btnSize, 'Newer ›', { enabled: offset > 0, onTap: () => go('newer') })
+  const arrowSize = Math.round(btnSize * 1.4)
+  button(scr, L.buttons.older, arrowSize, '‹', { enabled: offset < maxOffset(levels, L.weeks), onTap: () => go('older') })
+  button(scr, L.buttons.repos, btnSize, 'Repos', { primary: true, onTap: () => go('repos') })
+  button(scr, L.buttons.newer, arrowSize, '›', { enabled: offset > 0, onTap: () => go('newer') })
+}
+
+// Mirrors page/repos.js: a scrolling list, tap a row for the detail.
+function drawRepos(scr, s, st, go) {
+  const { w, h, round } = s
+  const m = Math.round(w * (round ? 0.1 : 0.06)), top = Math.round(h * (round ? 0.1 : 0.05))
+  const titleH = Math.round(h * 0.075), subH = Math.round(h * 0.05)
+  const rowW = round ? Math.round(w * 0.8) : w - 2 * m, rowH = Math.round(h * (round ? 0.15 : 0.155))
+  const rowX = Math.round((w - rowW) / 2), rowGap = Math.round(h * 0.02), pad = Math.round(w * 0.04)
+  const dot = Math.max(10, Math.round(w * 0.032))
+  label(scr, { x: 0, y: top, w, h: titleH }, font(s, 0.06), 'Repositories')
+  label(scr, { x: 0, y: top + titleH, w, h: subH }, font(s, 0.038), STAR + ' ' + formatCount(st.stars) + ' total · ' + st.repos.length + ' repos', C.muted)
+  let y = top + titleH + subH + Math.round(h * 0.02)
+  st.repos.forEach((r) => {
+    const row = rect(scr, { x: rowX, y, w: rowW, h: rowH }, C.card, Math.round(rowH * 0.22))
+    row.style.cursor = 'pointer'
+    row.addEventListener('click', () => go('repo', r.id))
+    const nameY = y + Math.round(rowH * 0.1), nameH = Math.round(rowH * 0.46)
+    rect(scr, { x: rowX + pad, y: nameY + Math.round((nameH - dot) / 2), w: dot, h: dot }, runColor(r.r), dot / 2).style.pointerEvents = 'none'
+    const textX = rowX + pad + dot + Math.round(w * 0.025), textW = rowX + rowW - pad - textX
+    label(scr, { x: textX, y: nameY, w: textW, h: nameH }, font(s, 0.048), r.n, C.text, 'left').style.pointerEvents = 'none'
+    const stats = STAR + ' ' + formatCount(r.s) + ' · ' + r.i + ' issue' + (r.i === 1 ? '' : 's') + ' · ' + r.p + ' PR' + (r.p === 1 ? '' : 's')
+    label(scr, { x: textX, y: nameY + nameH, w: textW, h: Math.round(rowH * 0.36) }, font(s, 0.036), stats, C.muted, 'left').style.pointerEvents = 'none'
+    y += rowH + rowGap
+  })
+  rect(scr, { x: 0, y, w, h: Math.round(h * (round ? 0.2 : 0.05)) }, '#000', 0)
+}
+
+// Mirrors page/repo.js.
+function drawRepo(scr, s, st) {
+  const { w, h, round } = s
+  const r = st.repos.find((x) => x.id === st.repo) || st.repos[0]
+  const m = Math.round(w * (round ? 0.11 : 0.06)), contentW = round ? Math.round(w * 0.78) : w - 2 * m
+  const x = Math.round((w - contentW) / 2), gap = Math.round(w * 0.025)
+  const cardW = Math.floor((contentW - gap) / 2), cardH = Math.round(h * 0.13)
+  const sub = font(s, 0.038), cap = font(s, 0.034), lineH = Math.round(h * 0.065)
+  let y = Math.round(h * (round ? 0.1 : 0.05))
+  label(scr, { x, y, w: contentW, h: Math.round(h * 0.08) }, font(s, 0.06), r.n)
+  y += Math.round(h * 0.08)
+  label(scr, { x, y, w: contentW, h: Math.round(h * 0.05) }, sub, r.o, C.muted)
+  y += Math.round(h * 0.07)
+  ;[[STAR + ' ' + formatCount(r.s), 'stars', C.star], [formatCount(r.f), 'forks', C.text], [formatCount(r.i), 'open issues', C.text], [formatCount(r.p), 'open PRs', C.text]].forEach(([num, caption, color], i) => {
+    const b = { x: x + (i % 2) * (cardW + gap), y: y + Math.floor(i / 2) * (cardH + gap), w: cardW, h: cardH }
+    rect(scr, b, C.card, Math.round(Math.min(b.w, b.h) * 0.18))
+    const numH = Math.round(b.h * 0.58)
+    label(scr, { x: b.x, y: b.y + Math.round(b.h * 0.06), w: b.w, h: numH }, font(s, 0.06), num, color)
+    label(scr, { x: b.x, y: b.y + numH, w: b.w, h: b.h - numH - Math.round(b.h * 0.06) }, cap, caption, C.muted)
+  })
+  y += 2 * cardH + gap + Math.round(h * 0.03)
+  label(scr, { x, y, w: contentW, h: lineH }, sub, 'Pushed ' + timeAgo(r.t), C.text, 'left')
+  y += lineH
+  const dot = Math.max(10, Math.round(w * 0.03))
+  rect(scr, { x, y: y + Math.round((lineH - dot) / 2), w: dot, h: dot }, runColor(r.r), dot / 2)
+  label(scr, { x: x + dot + Math.round(w * 0.02), y, w: contentW - dot - Math.round(w * 0.02), h: lineH }, sub, 'Build: ' + runLabel(r.r, r.rc), r.r === 'fail' ? C.error : C.text, 'left')
+  y += lineH + Math.round(h * 0.02)
+  label(scr, { x, y, w: contentW, h: lineH }, cap, r.li.length ? 'NEWEST OPEN ISSUES' : 'No open issues', C.muted, 'left')
+  y += lineH
+  const issueSize = font(s, 0.038), issueH = Math.round(issueSize * 2.7)
+  r.li.forEach(([num, title]) => {
+    const e = label(scr, { x, y, w: contentW, h: issueH }, issueSize, '#' + num + ' ' + title, C.text, 'left')
+    Object.assign(e.style, { alignItems: 'flex-start', whiteSpace: 'normal' })
+    y += issueH + Math.round(h * 0.015)
+  })
+  rect(scr, { x: 0, y, w, h: Math.round(h * (round ? 0.18 : 0.05)) }, '#000', 0)
 }
 
 function drawQr(scr, s, st) {
@@ -615,13 +758,15 @@ function drawQr(scr, s, st) {
     label(scr, { x: 0, y: 0, w, h }, font(s, 0.06), 'Sync your profile first', C.muted)
     return
   }
-  const side = Math.round(Math.min(w, h) * (s.round ? 0.5 : 0.6))
+  const repo = st.qrRepo // "owner/name", or '' for the profile (mirrors page/qr.js)
+  const side = Math.round(Math.min(w, h) * (s.round ? (repo ? 0.46 : 0.5) : 0.6))
   const pad = Math.round(side * 0.08)
   const textH = font(s, 0.065) + 12
-  const top = Math.round((h - (side + 2 * pad + textH)) / 2)
+  const subH = repo ? font(s, 0.045) + 8 : 0
+  const top = Math.round((h - (side + 2 * pad + textH + subH)) / 2)
   const x = Math.round((w - side) / 2), y = top + pad
   rect(scr, { x: x - pad, y: y - pad, w: side + 2 * pad, h: side + 2 * pad }, '#fff', pad)
-  const mod = qrEncode('https://github.com/' + st.login)
+  const mod = qrEncode('https://github.com/' + (repo || st.login))
   if (mod) {
     const n = mod.length
     const canvas = document.createElement('canvas')
@@ -634,40 +779,74 @@ function drawQr(scr, s, st) {
     Object.assign(canvas.style, { left: x + 'px', top: y + 'px', width: side + 'px', height: side + 'px' })
     scr.appendChild(canvas)
   }
-  label(scr, { x: 0, y: y + side + pad + 8, w, h: textH }, font(s, 0.055), 'github.com/' + st.login, C.muted)
+  const textY = y + side + pad + 8
+  if (repo) {
+    const textX = s.round ? Math.round(w * 0.14) : Math.round(w * 0.05), subX = s.round ? Math.round(w * 0.19) : textX
+    label(scr, { x: textX, y: textY, w: w - 2 * textX, h: textH }, font(s, 0.055), repo.split('/')[1])
+    label(scr, { x: subX, y: textY + textH, w: w - 2 * subX, h: subH }, font(s, 0.038), 'github.com/' + repo, C.muted)
+  } else label(scr, { x: 0, y: textY, w, h: textH }, font(s, 0.055), 'github.com/' + st.login, C.muted)
 }
 
 // ---------- page wiring ----------
 const $ = (id) => document.getElementById(id)
-const state = { view: 'profile', offset: 0, status: 'ok', cal: null, calKey: '' }
+const state = { view: 'profile', offset: 0, status: 'ok', cal: null, calKey: '', repos: [], reposKey: '', repo: '', qrRepo: '', qrFrom: 'profile', swipedAt: 0 }
 const screens = []
+
+// Where swiping right (the system back gesture) goes from each screen.
+const BACK = { details: 'profile', repos: 'details', repo: 'repos' }
 
 function readState() {
   state.login = $('login').value.trim().replace(/^@/, '')
   state.name = $('name').value.trim()
   state.followers = +$('followers').value
   state.status = $('state').value
+  state.changes = $('changes').value
   const activity = +$('activity').value
   $('followersOut').textContent = formatCount(state.followers)
   $('activityOut').textContent = activity + '%'
   const key = state.login.toLowerCase() + '|' + activity
   if (key !== state.calKey) { state.cal = makeCalendar(state.login, activity); state.calKey = key }
-  document.querySelectorAll('#views button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === state.view)))
+  if (state.login.toLowerCase() !== state.reposKey) {
+    state.repos = makeRepos(state.login)
+    state.reposKey = state.login.toLowerCase()
+    state.stars = state.repos.reduce((sum, r) => sum + r.s, 0) + (hash(state.login) % 40)
+    if (state.view === 'repo') state.view = 'repos'
+    if (state.qrRepo) state.qrRepo = ''
+  }
+  const tab = state.view === 'repo' ? 'repos' : state.view
+  document.querySelectorAll('#views button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === tab)))
 }
 
-function go(action) {
-  if (action === 'details' || action === 'profile' || action === 'qr') {
-    state.view = action
-    if (action === 'details') state.offset = 0
-  } else if (action === 'older') state.offset += 4
-  else if (action === 'newer') state.offset = Math.max(0, state.offset - 4)
+function show(view) {
+  state.view = view
+  screens.forEach((sc) => sc.scrollTop())
+  render()
+}
+
+function go(action, arg) {
+  if (action === 'repo' && Date.now() - state.swipedAt < 400) return // a swipe, not a tap
+  if (action === 'details') { state.offset = 0; show('details') }
+  else if (action === 'profile' || action === 'repos') show(action)
+  else if (action === 'repo') { state.repo = arg; show('repo') }
+  else if (action === 'qr') {
+    // From a repo page: that repo. Anywhere else: the profile.
+    state.qrFrom = state.view === 'repo' ? 'repo' : 'profile'
+    state.qrRepo = state.view === 'repo' ? state.repo : ''
+    show('qr')
+  } else if (action === 'back') show(state.view === 'qr' ? state.qrFrom : BACK[state.view] || 'profile')
+  else if (action === 'older') { state.offset += 4; render() }
+  else if (action === 'newer') { state.offset = Math.max(0, state.offset - 4); render() }
   else if (action === 'refresh') {
     $('state').value = 'syncing'
     render()
-    setTimeout(() => { $('state').value = 'ok'; render() }, 900)
-    return
+    setTimeout(() => {
+      $('state').value = 'ok'
+      render()
+      // A fresh sync with a new issue or failed build vibrates and shows a toast.
+      const ch = CHANGES[state.changes]()
+      if (ch.alert) screens.forEach((sc) => sc.alert(ch.text))
+    }, 900)
   }
-  render()
 }
 
 function render() {
@@ -687,7 +866,7 @@ for (const dev of DEVICES) {
   const scale = dev.display / dev.w
   Object.assign(scr.style, { width: dev.w + 'px', height: dev.h + 'px', transform: `scale(${scale})` })
   const holder = document.createElement('div')
-  Object.assign(holder.style, { width: dev.w * scale + 'px', height: dev.h * scale + 'px' })
+  Object.assign(holder.style, { width: dev.w * scale + 'px', height: dev.h * scale + 'px', position: 'relative' })
   holder.appendChild(scr)
   bezel.appendChild(holder)
   const cap = document.createElement('figcaption')
@@ -695,31 +874,50 @@ for (const dev of DEVICES) {
   fig.append(bezel, cap)
   $('stage').appendChild(fig)
 
-  // Swipe left on the profile opens the QR code; swipe right goes back.
-  let startX = null
-  scr.addEventListener('pointerdown', (e) => { startX = e.clientX })
+  // Swipe left on the profile or a repo opens its QR code; swipe right goes back.
+  let start = null
+  scr.addEventListener('pointerdown', (e) => { start = { x: e.clientX, y: e.clientY } })
   scr.addEventListener('pointerup', (e) => {
-    if (startX == null) return
-    const dx = e.clientX - startX
-    startX = null
-    if (dx < -30 && state.view === 'profile') go('qr')
-    else if (dx > 30 && state.view !== 'profile') go('profile')
+    if (!start) return
+    const dx = e.clientX - start.x, dy = e.clientY - start.y
+    start = null
+    if (Math.abs(dx) < 30 || Math.abs(dx) < Math.abs(dy)) return
+    state.swipedAt = Date.now()
+    if (dx < 0 && (state.view === 'profile' || state.view === 'repo')) go('qr')
+    else if (dx > 0 && state.view !== 'profile') go('back')
   })
 
   const s = { w: dev.w, h: dev.h, round: dev.round }
   screens.push({
     dev: s,
+    scrollTop() { scr.scrollTop = 0 },
     draw() {
+      const keep = scr.scrollTop
       scr.replaceChildren()
       if (state.view === 'details') drawHeatmap(scr, s, state, go)
+      else if (state.view === 'repos') drawRepos(scr, s, state, go)
+      else if (state.view === 'repo') drawRepo(scr, s, state)
       else if (state.view === 'qr') drawQr(scr, s, state)
       else drawProfile(scr, s, state, go)
+      scr.scrollTop = keep
+    },
+    alert(text) {
+      bezel.classList.remove('buzz')
+      void bezel.offsetWidth // restart the animation
+      bezel.classList.add('buzz')
+      const t = document.createElement('div')
+      t.className = 'toast'
+      t.textContent = text
+      const size = Math.round(dev.w * 0.042 * scale)
+      Object.assign(t.style, { top: Math.round(dev.h * scale * 0.42) + 'px', fontSize: size + 'px', padding: Math.round(size * 0.5) + 'px ' + size + 'px' })
+      holder.appendChild(t)
+      setTimeout(() => t.remove(), 2500)
     },
   })
 }
 const hint = document.createElement('p')
 hint.className = 'stage-hint'
-hint.textContent = 'Swipe left on the profile for the QR code, swipe right to go back.'
+hint.textContent = 'Swipe left on the profile or a repo for its QR code, swipe right to go back. Scroll the repo screens.'
 $('stage').appendChild(hint)
 
 document.querySelectorAll('#views button').forEach((b) => b.addEventListener('click', () => go(b.dataset.view)))
