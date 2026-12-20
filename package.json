@@ -6,7 +6,8 @@
   "scripts": {
     "build": "zeus build",
     "dev": "zeus dev",
-    "preview": "zeus preview"
+    "preview": "zeus preview",
+    "test": "node --no-warnings --test \"tests/*.test.mjs\""
   },
   "dependencies": {
     "@zeppos/zml": "0.0.50"
