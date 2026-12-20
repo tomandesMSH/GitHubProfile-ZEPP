@@ -1,0 +1,17 @@
+{
+  "name": "github-profile-zepp",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Zepp OS mini-app showing a GitHub profile and contribution heatmap",
+  "scripts": {
+    "build": "zeus build",
+    "dev": "zeus dev",
+    "preview": "zeus preview"
+  },
+  "dependencies": {
+    "@zeppos/zml": "0.0.50"
+  },
+  "devDependencies": {
+    "@zeppos/device-types": "^4.0.0"
+  }
+}
