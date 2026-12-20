@@ -236,13 +236,22 @@ Page(
         const bytes = decodeBase64(b64)
         if (bytes.length !== res.size) throw new Error('size mismatch ' + bytes.length + '/' + res.size)
 
-        const name = 'gh-avatar.png'
+        // New file name each time so the IMG widget does not reuse a cached image.
+        const name = 'gh-avatar-' + Date.now() + '.png'
         writeFileSync({ path: name, data: bytes.buffer })
         const path = 'data://' + name
 
+        const previous = loadAvatar()
         saveAvatar({ path, file: name, key })
         this.showAvatar(path)
         this.reportAvatar(true, '', path, name)
+        if (previous && previous.file && previous.file !== name) {
+          try {
+            rmSync({ path: previous.file })
+          } catch (e) {
+            // already gone
+          }
+        }
       } catch (e) {
         const msg = (e && e.message) || String(e)
         console.log('avatar failed: ' + msg)
