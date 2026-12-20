@@ -9,6 +9,7 @@ import {
 } from '../shared/github.js'
 import {
   actionsRunsPath,
+  compactChoices,
   compactRepo,
   diffSnapshots,
   formatChanges,
@@ -53,6 +54,7 @@ test('buildProfileQuery: recent repos by default, aliases when pinned', () => {
   const recent = buildProfileQuery('me', [])
   assert.match(recent.query, /recent: repositories\(first: 5/)
   assert.match(recent.query, /rateLimit/)
+  assert.match(recent.query, /choices: repositories\(first: 50/)
   assert.deepEqual(recent.variables, { login: 'me' })
 
   const pinned = buildProfileQuery('me', [{ owner: 'me', name: 'a' }, { owner: 'o', name: 'b' }])
@@ -168,4 +170,10 @@ test('getHeader is case-insensitive and supports Headers-like objects', () => {
   assert.equal(getHeader({ ETag: 'W/"1"' }, 'etag'), 'W/"1"')
   assert.equal(getHeader({ get: (n) => (n === 'etag' ? 'x' : null) }, 'etag'), 'x')
   assert.equal(getHeader(null, 'etag'), null)
+})
+
+test('compactChoices keeps name, stars and flags', () => {
+  const list = compactChoices({ nodes: [{ name: 'a', stargazerCount: 3, isFork: false, isArchived: true }, null, { name: 'b', isFork: true }] })
+  assert.deepEqual(list, [{ n: 'a', s: 3, fork: false, arch: true }, { n: 'b', s: 0, fork: true, arch: false }])
+  assert.deepEqual(compactChoices(null), [])
 })

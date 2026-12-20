@@ -36,6 +36,17 @@ const USER_FIELDS = `    login
 const STARS_ARGS = 'first: 100, ownerAffiliations: OWNER, isFork: false, orderBy: {field: STARGAZERS, direction: DESC}'
 const STARS_FIELDS = '{ pageInfo { hasNextPage endCursor } nodes { stargazerCount } }'
 
+// Your own repos, newest push first: the list the phone settings let you pick from.
+export const MAX_CHOICES = 50
+const CHOICES_ARGS = 'first: ' + MAX_CHOICES + ', ownerAffiliations: OWNER, orderBy: {field: PUSHED_AT, direction: DESC}'
+const CHOICES_FIELDS = '{ nodes { name isFork isArchived stargazerCount } }'
+
+/** Only the repo list, for the "Load my repositories" button in the settings. */
+export const REPO_CHOICES_QUERY = `query($login: String!) {
+  rateLimit { remaining limit resetAt }
+  user(login: $login) { choices: repositories(${CHOICES_ARGS}) ${CHOICES_FIELDS} }
+}`
+
 const REPO_FIELDS = `fragment RepoFields on Repository {
   name
   nameWithOwner
@@ -73,6 +84,7 @@ export function buildProfileQuery(login, specs) {
     '  rateLimit { remaining limit resetAt }\n' +
     '  user(login: $login) {\n' + USER_FIELDS + '\n' +
     '    stars: repositories(' + STARS_ARGS + ') ' + STARS_FIELDS + '\n' +
+    '    choices: repositories(' + CHOICES_ARGS + ') ' + CHOICES_FIELDS + '\n' +
     recent +
     '  }\n' +
     aliases.join('') +

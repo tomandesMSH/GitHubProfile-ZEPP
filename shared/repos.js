@@ -202,3 +202,9 @@ export function timeAgo(ms, now = Date.now()) {
   if (d < 365) return Math.floor(d / 30) + ' mo ago'
   return Math.floor(d / 365) + ' y ago'
 }
+
+/** Repo names for the settings picker: [{ n, s, fork, arch }], newest push first. */
+export function compactChoices(connection) {
+  const nodes = (connection && connection.nodes) || []
+  return nodes.filter(Boolean).map((r) => ({ n: r.name, s: r.stargazerCount || 0, fork: !!r.isFork, arch: !!r.isArchived }))
+}
