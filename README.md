@@ -2,6 +2,8 @@
 
 A Zepp OS mini-app (API_LEVEL 3.0, Zeus CLI) that shows your GitHub profile and contribution heatmap on your watch.
 
+Interactive preview and install guide: https://tomandes.eu/GitHubProfile-ZEPP/
+
 - **Profile screen:** avatar, name, @username, followers, and contributions this calendar year.
 - **Heatmap screen:** a GitHub-style green grid of the last 13–16 weeks. Scroll back through the whole year with the ‹ › buttons or the digital crown.
 - **Refresh:** syncs automatically when the app opens. Tap **Refresh** to sync again. The last data is cached on the watch, so it still shows when the phone is out of range.

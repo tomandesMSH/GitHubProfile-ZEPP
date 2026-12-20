@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GitHub Profile: your GitHub profile on your Zepp OS watch</title>
+<meta name="description" content="A Zepp OS mini-app that shows your GitHub profile, followers and contribution heatmap on your watch, with a QR code to your profile.">
+<style>
+  :root {
+    --bg: #f6f8fa;
+    --card: #ffffff;
+    --ink: #1f2328;
+    --muted: #656d76;
+    --line: #d0d7de;
+    --accent: #2da44e;
+    --accent-ink: #1a7f37;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0d1117;
+      --card: #161b22;
+      --ink: #e6edf3;
+      --muted: #8d96a0;
+      --line: #30363d;
+      --accent: #3fb950;
+      --accent-ink: #3fb950;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  main { max-width: 1040px; margin: 0 auto; padding: 56px 24px 72px; }
+  a { color: var(--accent-ink); }
+  code { font-family: var(--mono); font-size: 0.9em; background: var(--card); border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; }
+
+  header h1 { font-size: 40px; line-height: 1.1; margin: 0 0 8px; letter-spacing: -0.01em; }
+  header p { margin: 0; color: var(--muted); font-size: 18px; max-width: 580px; }
+  header .links { margin-top: 16px; display: flex; gap: 20px; font-size: 15px; }
+
+  h2 { font-size: 22px; margin: 64px 0 16px; }
+
+  /* Preview */
+  .preview { display: grid; grid-template-columns: 1fr 320px; gap: 32px; margin-top: 40px; align-items: start; }
+  .stage { display: flex; gap: 40px; justify-content: center; align-items: flex-end; flex-wrap: wrap; padding: 32px 16px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; }
+  .device { display: flex; flex-direction: column; align-items: center; gap: 12px; margin: 0; }
+  .device figcaption { font-size: 13px; color: var(--muted); }
+  .bezel { background: #2b2b2b; padding: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.18); }
+  .bezel.square { border-radius: 54px; }
+  .bezel.round { border-radius: 50%; padding: 18px; }
+  .screen { position: relative; overflow: hidden; background: #000; transform-origin: top left; touch-action: pan-y; user-select: none; cursor: grab; }
+  .screen.square { border-radius: 52px; }
+  .screen.round { border-radius: 50%; }
+  .w { position: absolute; display: flex; align-items: center; justify-content: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #fff; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .w > span { overflow: hidden; text-overflow: ellipsis; }
+  .w.left { justify-content: flex-start; }
+  .w.right { justify-content: flex-end; }
+  .r { position: absolute; }
+  .btn { position: absolute; display: flex; align-items: center; justify-content: center; color: #fff; cursor: pointer; border: 0; font-family: inherit; padding: 0; }
+  .btn[disabled] { cursor: default; }
+  .avatar { position: absolute; object-fit: cover; }
+  .qr { position: absolute; image-rendering: pixelated; }
+  .stage-hint { width: 100%; text-align: center; font-size: 13px; color: var(--muted); margin: -12px 0 0; }
+
+  .controls { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 20px; }
+  .controls h3 { margin: 0 0 4px; font-size: 15px; }
+  .controls .hint { margin: 0 0 16px; font-size: 13px; color: var(--muted); }
+  .field { margin-bottom: 16px; }
+  .field label { display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 4px; }
+  .field label span { color: var(--muted); font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  select, input[type=text] { width: 100%; font: inherit; font-size: 14px; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+  .seg { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .seg button { flex: 1; font: inherit; font-size: 13px; padding: 6px 4px; border: 0; background: var(--bg); color: var(--ink); cursor: pointer; }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg button[aria-pressed=true] { background: var(--accent); color: #fff; }
+  hr { border: 0; border-top: 1px solid var(--line); margin: 20px 0; }
+
+  /* Info sections */
+  .cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px; }
+  .card h3 { margin: 0 0 6px; font-size: 16px; }
+  .card p { margin: 0; color: var(--muted); font-size: 15px; }
+  ol.steps { padding-left: 22px; margin: 0; }
+  ol.steps li { margin-bottom: 14px; }
+  ol.steps li p { margin: 4px 0 0; color: var(--muted); font-size: 15px; }
+  pre { font-family: var(--mono); font-size: 14px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; overflow-x: auto; margin: 8px 0 0; }
+  footer { margin-top: 72px; font-size: 13px; color: var(--muted); }
+
+  @media (max-width: 860px) {
+    .preview { grid-template-columns: 1fr; }
+    .cols { grid-template-columns: 1fr; }
+    header h1 { font-size: 32px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>GitHub Profile</h1>
+    <p>Your GitHub profile on your wrist. A Zepp OS mini-app that shows your avatar, followers and contributions, a scrollable contribution heatmap, and a QR code that links to your profile.</p>
+    <div class="links">
+      <a href="https://github.com/tomandesMSH/GitHubProfile-ZEPP">Source on GitHub</a>
+      <a href="#install">Install</a>
+    </div>
+  </header>
+
+  <section class="preview" aria-label="Interactive preview">
+    <div class="stage" id="stage"></div>
+
+    <form class="controls" id="controls" onsubmit="return false">
+      <h3>Try it</h3>
+      <p class="hint">Change the profile to see how the watch screens react. Tap the buttons on the watch, or swipe left on the profile for the QR code.</p>
+
+      <div class="field">
+        <label>Screen</label>
+        <div class="seg" id="views">
+          <button type="button" data-view="profile">Profile</button>
+          <button type="button" data-view="details">Details</button>
+          <button type="button" data-view="qr">QR code</button>
+        </div>
+      </div>
+      <hr>
+      <div class="field">
+        <label for="login">Username</label>
+        <input type="text" id="login" value="tomandesMSH" maxlength="39" spellcheck="false" autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="name">Name</label>
+        <input type="text" id="name" value="TomandesMSH" maxlength="60" autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="followers">Followers <span id="followersOut"></span></label>
+        <input type="range" id="followers" min="0" max="5000" value="10">
+      </div>
+      <div class="field">
+        <label for="activity">Activity <span id="activityOut"></span></label>
+        <input type="range" id="activity" min="0" max="100" value="70">
+      </div>
+      <hr>
+      <div class="field">
+        <label for="state">Status</label>
+        <select id="state">
+          <option value="ok">Synced</option>
+          <option value="syncing">Syncing</option>
+          <option value="phone">Phone not reachable</option>
+          <option value="failed">Sync failed</option>
+        </select>
+      </div>
+    </form>
+  </section>
+
+  <h2>How it works</h2>
+  <div class="cols">
+    <div class="card">
+      <h3>Watch</h3>
+      <p>The profile syncs when you open the app or tap Refresh. Details shows the full year as a heatmap: the crown scrolls by week, the buttons by four. Swipe left for a QR code to your profile.</p>
+    </div>
+    <div class="card">
+      <h3>Phone</h3>
+      <p>The side service in the Zepp app calls <code>api.github.com/graphql</code> with your token, then converts your avatar for the watch and sends a compact copy of the data.</p>
+    </div>
+    <div class="card">
+      <h3>Private</h3>
+      <p>The token stays in the Zepp app's storage for this mini-app and is only ever sent to <code>api.github.com</code>. It needs no permissions: public data only. No analytics and no other servers.</p>
+    </div>
+  </div>
+
+  <h2 id="install">Install</h2>
+  <ol class="steps">
+    <li>
+      <strong>Install the tools</strong> (Node.js 18 or newer)
+      <pre>npm i -g @zeppos/zeus-cli
+git clone https://github.com/tomandesMSH/GitHubProfile-ZEPP
+cd GitHubProfile-ZEPP
+npm install</pre>
+    </li>
+    <li>
+      <strong>Turn on developer mode</strong>
+      <p>Zepp app → Profile → Settings → About, tap the Zepp logo 7 times.</p>
+    </li>
+    <li>
+      <strong>Put it on your watch</strong>
+      <pre>zeus login
+zeus preview</pre>
+      <p>Pick your watch, then scan the QR code in Zepp app → Profile → Settings → Developer Mode → Scan.</p>
+    </li>
+    <li>
+      <strong>Create a token</strong>
+      <p>On github.com open Settings → Developer settings → Personal access tokens → Fine-grained tokens → <em>Generate new token</em>. Choose <em>Public repositories</em>, leave every permission empty, and copy the token (it starts with <code>github_pat_</code>).</p>
+    </li>
+    <li>
+      <strong>Add your username and token</strong>
+      <p>In the Zepp app go to Profile → your watch → App Settings → GitHub Profile, then enter your username and paste the token. Open the app on the watch and it syncs.</p>
+    </li>
+  </ol>
+
+  <footer>
+    Not affiliated with GitHub or Zepp. Contribution counts come from GitHub's public contribution calendar.
+  </footer>
+</main>
+
+<script>
+// ---------- QR code encoder (byte mode, ECC level M, versions 1-5, mask 0) ----------
+const QR_VERSIONS = [null,
+  { data: 16, ec: 10, blocks: 1, align: [] },
+  { data: 28, ec: 16, blocks: 1, align: [6, 18] },
+  { data: 44, ec: 26, blocks: 1, align: [6, 22] },
+  { data: 64, ec: 18, blocks: 2, align: [6, 26] },
+  { data: 86, ec: 24, blocks: 2, align: [6, 30] },
+]
+
+function gfMul(x, y) {
+  let z = 0
+  for (let i = 7; i >= 0; i--) {
+    z = (z << 1) ^ ((z >>> 7) * 0x11d)
+    z ^= ((y >>> i) & 1) * x
+  }
+  return z & 0xff
+}
+
+function rsDivisor(degree) {
+  const result = new Array(degree).fill(0)
+  result[degree - 1] = 1
+  let root = 1
+  for (let i = 0; i < degree; i++) {
+    for (let j = 0; j < degree; j++) {
+      result[j] = gfMul(result[j], root)
+      if (j + 1 < degree) result[j] ^= result[j + 1]
+    }
+    root = gfMul(root, 0x02)
+  }
+  return result
+}
+
+function rsRemainder(data, divisor) {
+  const result = divisor.map(() => 0)
+  for (const b of data) {
+    const factor = b ^ result.shift()
+    result.push(0)
+    divisor.forEach((c, i) => { result[i] ^= gfMul(c, factor) })
+  }
+  return result
+}
+
+function qrEncode(text) {
+  const bytes = Array.from(new TextEncoder().encode(text))
+  let ver = 1
+  while (ver <= 5 && bytes.length + 2 > QR_VERSIONS[ver].data) ver++
+  if (ver > 5) return null
+  const V = QR_VERSIONS[ver]
+
+  // Data bits: mode 0100, 8-bit length, bytes, terminator, padding.
+  const bits = []
+  const put = (val, len) => { for (let i = len - 1; i >= 0; i--) bits.push((val >>> i) & 1) }
+  put(4, 4); put(bytes.length, 8); bytes.forEach((b) => put(b, 8))
+  const cap = V.data * 8
+  put(0, Math.min(4, cap - bits.length))
+  while (bits.length % 8) bits.push(0)
+  for (let pad = 0xec; bits.length < cap; pad ^= 0xec ^ 0x11) put(pad, 8)
+  const data = []
+  for (let i = 0; i < bits.length; i += 8) data.push(parseInt(bits.slice(i, i + 8).join(''), 2))
+
+  // Error correction per block, then interleave.
+  const per = V.data / V.blocks
+  const div = rsDivisor(V.ec)
+  const blocks = []
+  for (let b = 0; b < V.blocks; b++) {
+    const d = data.slice(b * per, (b + 1) * per)
+    blocks.push({ d, e: rsRemainder(d, div) })
+  }
+  const codewords = []
+  for (let i = 0; i < per; i++) blocks.forEach((b) => codewords.push(b.d[i]))
+  for (let i = 0; i < V.ec; i++) blocks.forEach((b) => codewords.push(b.e[i]))
+
+  const size = ver * 4 + 17
+  const mod = Array.from({ length: size }, () => new Array(size).fill(false))
+  const fn = Array.from({ length: size }, () => new Array(size).fill(false))
+  const set = (x, y, dark) => { mod[y][x] = dark; fn[y][x] = true }
+
+  for (let i = 0; i < size; i++) { set(6, i, i % 2 === 0); set(i, 6, i % 2 === 0) }
+  for (const [cx, cy] of [[3, 3], [size - 4, 3], [3, size - 4]]) {
+    for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) {
+      const x = cx + dx, y = cy + dy
+      if (x < 0 || y < 0 || x >= size || y >= size) continue
+      const dist = Math.max(Math.abs(dx), Math.abs(dy))
+      set(x, y, dist !== 2 && dist !== 4)
+    }
+  }
+  const al = V.align, n = al.length
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+    if ((i === 0 && j === 0) || (i === 0 && j === n - 1) || (i === n - 1 && j === 0)) continue
+    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+      set(al[i] + dx, al[j] + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1)
+    }
+  }
+
+  // Format bits: ECC level M (00) with mask 0.
+  const fmtData = (0 << 3) | 0
+  let rem = fmtData
+  for (let i = 0; i < 10; i++) rem = (rem << 1) ^ ((rem >>> 9) * 0x537)
+  const fmt = ((fmtData << 10) | rem) ^ 0x5412
+  const bit = (i) => ((fmt >>> i) & 1) === 1
+  for (let i = 0; i <= 5; i++) set(8, i, bit(i))
+  set(8, 7, bit(6)); set(8, 8, bit(7)); set(7, 8, bit(8))
+  for (let i = 9; i < 15; i++) set(14 - i, 8, bit(i))
+  for (let i = 0; i < 8; i++) set(size - 1 - i, 8, bit(i))
+  for (let i = 8; i < 15; i++) set(8, size - 15 + i, bit(i))
+  set(8, size - 8, true)
+
+  // Zigzag placement with mask 0 ((x + y) % 2 === 0).
+  let k = 0
+  for (let right = size - 1; right >= 1; right -= 2) {
+    if (right === 6) right = 5
+    for (let vert = 0; vert < size; vert++) {
+      for (let j = 0; j < 2; j++) {
+        const x = right - j
+        const upward = ((right + 1) & 2) === 0
+        const y = upward ? size - 1 - vert : vert
+        if (fn[y][x]) continue
+        let dark = false
+        if (k < codewords.length * 8) { dark = ((codewords[k >>> 3] >>> (7 - (k & 7))) & 1) === 1; k++ }
+        mod[y][x] = dark !== ((x + y) % 2 === 0)
+      }
+    }
+  }
+  return mod
+}
+
+// ---------- data (mirrors shared/github.js and shared/grid.js) ----------
+const DAY_MS = 864e5
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+const LEVEL_COLORS = ['#161b22', '#0e4429', '#006d32', '#26a641', '#39d353']
+const C = {
+  text: '#ffffff', muted: '#8b949e', accent: '#39d353', card: '#161b22', border: '#30363d',
+  button: '#21262d', primary: '#238636', error: '#f85149', disabledBg: '#0d1117', disabledText: '#484f58',
+}
+
+function hash(str) {
+  let h = 2166136261
+  for (const ch of str.toLowerCase()) h = Math.imul(h ^ ch.charCodeAt(0), 16777619)
+  return h >>> 0
+}
+function rng(seed) {
+  return () => {
+    seed = (seed + 0x6d2b79f5) >>> 0
+    let t = seed
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+const iso = (ms) => new Date(ms).toISOString().slice(0, 10)
+
+// A believable year of contributions, stable per username.
+function makeCalendar(login, activity) {
+  const rand = rng(hash(login || 'x'))
+  const now = new Date()
+  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())
+  const first = today - 364 * DAY_MS
+  const lead = new Date(first).getUTCDay()
+  const start = first - lead * DAY_MS
+  const year = now.getFullYear()
+  let levels = 'x'.repeat(lead), total = 0, ytd = 0, streak = 0
+  const p = activity / 100
+  for (let day = first; day <= today; day += DAY_MS) {
+    const weekend = [0, 6].includes(new Date(day).getUTCDay())
+    streak = rand() < 0.85 ? streak : rand() * 2 - 0.5 // bursts of busy and quiet weeks
+    const chance = p * (weekend ? 0.45 : 0.9) * (0.6 + 0.6 * Math.max(0, streak))
+    let level = 0
+    if (rand() < chance) level = 1 + Math.min(3, Math.floor(rand() * rand() * 4 * (0.5 + p)))
+    const count = [0, 1 + Math.floor(rand() * 3), 4 + Math.floor(rand() * 3), 7 + Math.floor(rand() * 3), 10 + Math.floor(rand() * 8)][level]
+    levels += level
+    total += count
+    if (new Date(day).getUTCFullYear() === year) ytd += count
+  }
+  while (levels.length % 7) levels += 'x'
+  return { levels, start: iso(start), total, ytd, year }
+}
+
+const totalWeeks = (levels) => Math.ceil(levels.length / 7)
+const maxOffset = (levels, vis) => Math.max(0, totalWeeks(levels) - vis)
+const clampOffset = (o, levels, vis) => Math.min(Math.max(0, Math.round(o)), maxOffset(levels, vis))
+const firstWeek = (levels, vis, o) => Math.max(0, totalWeeks(levels) - vis - clampOffset(o, levels, vis))
+function cellColor(levels, week, dow) {
+  const ch = levels.charAt(week * 7 + dow)
+  return ch >= '0' && ch <= '4' ? LEVEL_COLORS[+ch] : '#000'
+}
+function monthLabels(start, levels, vis, offset) {
+  const s = Date.parse(start), f = firstWeek(levels, vis, offset), out = []
+  let last = -Infinity
+  for (let col = 0; col < vis; col++) {
+    const week = f + col
+    if (week >= totalWeeks(levels)) break
+    const sunday = new Date(s + week * 7 * DAY_MS)
+    if (sunday.getUTCDate() <= 7 && col - last >= 3) { out.push({ col, text: MONTHS[sunday.getUTCMonth()] }); last = col }
+  }
+  return out
+}
+function rangeLabel(start, levels, vis, offset) {
+  const s = Date.parse(start), f = firstWeek(levels, vis, offset)
+  let a = f * 7, b = Math.min((f + vis) * 7, levels.length) - 1
+  while (a <= b && levels[a] === 'x') a++
+  while (b >= a && levels[b] === 'x') b--
+  const d = (i) => { const x = new Date(s + i * DAY_MS); return MONTHS[x.getUTCMonth()] + ' ' + x.getUTCDate() }
+  return a > b ? '' : d(a) + ' – ' + d(b)
+}
+const formatCount = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+
+// ---------- watch screens (mirror page/profile.js, page/heatmap.js, page/qr.js) ----------
+const DEVICES = [
+  { name: 'Amazfit Bip 6 · 390×450', w: 390, h: 450, round: false, display: 250 },
+  { name: 'Round · 480×480', w: 480, h: 480, round: true, display: 250 },
+]
+
+const font = (s, r) => Math.max(16, Math.round(s.w * r))
+
+function box(parent, cls, b, style = {}, text) {
+  const e = document.createElement('div')
+  e.className = cls
+  Object.assign(e.style, { left: b.x + 'px', top: b.y + 'px', width: b.w + 'px', height: b.h + 'px' }, style)
+  if (text != null) {
+    const span = document.createElement('span')
+    span.textContent = text
+    e.appendChild(span)
+  }
+  parent.appendChild(e)
+  return e
+}
+const label = (p, b, size, text, color = C.text, alignCls = '') =>
+  box(p, 'w ' + alignCls, b, { fontSize: size + 'px', color }, text)
+const rect = (p, b, color, radius) => box(p, 'r', b, { background: color, borderRadius: radius + 'px' })
+
+function button(p, b, size, text, { primary, enabled = true, onTap }) {
+  const e = document.createElement('button')
+  e.type = 'button'
+  e.className = 'btn'
+  e.textContent = text
+  e.disabled = !enabled
+  Object.assign(e.style, {
+    left: b.x + 'px', top: b.y + 'px', width: b.w + 'px', height: b.h + 'px',
+    borderRadius: b.h / 2 + 'px', fontSize: size + 'px',
+    background: !enabled ? C.disabledBg : primary ? C.primary : C.button,
+    color: enabled ? C.text : C.disabledText,
+  })
+  if (enabled) e.addEventListener('click', (ev) => { ev.stopPropagation(); onTap() })
+  p.appendChild(e)
+}
+
+function grid(p, { x, y, weeks, pitch, cell }, levels, first) {
+  for (let col = 0; col < weeks; col++) for (let dow = 0; dow < 7; dow++) {
+    rect(p, { x: x + col * pitch, y: y + dow * pitch, w: cell, h: cell }, cellColor(levels, first + col, dow), Math.max(2, Math.round(cell * 0.22)))
+  }
+}
+
+function profileLayout(s) {
+  const { w, h } = s
+  if (!s.round) {
+    const m = Math.round(w * 0.06), top = Math.round(h * 0.05), A = Math.round(w * 0.21)
+    const textX = m + A + Math.round(w * 0.04), textW = w - textX - m
+    const statsY = top + A + Math.round(h * 0.035), cardH = Math.round(h * 0.16), gap = Math.round(w * 0.03)
+    const cardW = Math.floor((w - 2 * m - gap) / 2), btnH = Math.round(h * 0.11), btnY = h - m - btnH
+    const gridTop = statsY + cardH + Math.round(h * 0.035)
+    let pitch = Math.max(8, Math.floor(w * 0.05))
+    while (pitch > 8 && gridTop + 7 * pitch > btnY - Math.round(h * 0.03)) pitch--
+    const cellGap = Math.max(2, Math.round(pitch * 0.16))
+    const weeks = Math.floor((w - 2 * m + cellGap) / pitch), gridW = weeks * pitch - cellGap
+    const btnW = Math.floor((w - 2 * m - gap) / 2)
+    return {
+      avatar: { x: m, y: top, w: A, h: A },
+      name: { x: textX, y: top, w: textW, h: Math.round(A * 0.42), size: font(s, 0.068), align: 'left' },
+      login: { x: textX, y: top + Math.round(A * 0.42), w: textW, h: Math.round(A * 0.3), size: font(s, 0.045), align: 'left' },
+      status: { x: textX, y: top + Math.round(A * 0.72), w: textW, h: Math.round(A * 0.28), size: font(s, 0.036), align: 'left' },
+      cards: [{ x: m, y: statsY, w: cardW, h: cardH }, { x: m + cardW + gap, y: statsY, w: cardW, h: cardH }],
+      numSize: font(s, 0.08), capSize: font(s, 0.036),
+      grid: { x: Math.round((w - gridW) / 2), y: gridTop, weeks, pitch, cell: pitch - cellGap },
+      buttons: [{ x: m, y: btnY, w: btnW, h: btnH }, { x: m + btnW + gap, y: btnY, w: btnW, h: btnH }],
+      btnSize: font(s, 0.045),
+    }
+  }
+  const A = Math.round(Math.min(w, h) * 0.24), avatarY = Math.round(h * 0.07)
+  const textW = Math.round(w * 0.78), textX = Math.round((w - textW) / 2)
+  let y = avatarY + A + Math.round(h * 0.02)
+  const name = { x: textX, y, w: textW, h: Math.round(h * 0.08), size: font(s, 0.065) }
+  y += Math.round(h * 0.075)
+  const login = { x: textX, y, w: textW, h: Math.round(h * 0.06), size: font(s, 0.045) }
+  y += Math.round(h * 0.075)
+  const cardW = Math.round(w * 0.33), cardH = Math.round(h * 0.15), gap = Math.round(w * 0.03)
+  const btnY = Math.round(h * 0.71), btnH = Math.round(h * 0.11), statusW = Math.round(w * 0.56)
+  return {
+    avatar: { x: Math.round((w - A) / 2), y: avatarY, w: A, h: A },
+    name, login,
+    status: { x: Math.round((w - statusW) / 2), y: btnY + btnH + Math.round(h * 0.02), w: statusW, h: Math.round(h * 0.06), size: font(s, 0.036) },
+    cards: [{ x: Math.round(w / 2 - gap / 2 - cardW), y, w: cardW, h: cardH }, { x: Math.round(w / 2 + gap / 2), y, w: cardW, h: cardH }],
+    numSize: font(s, 0.07), capSize: font(s, 0.036), grid: null,
+    buttons: [{ x: Math.round(w / 2 - gap / 2 - cardW), y: btnY, w: cardW, h: btnH }, { x: Math.round(w / 2 + gap / 2), y: btnY, w: cardW, h: btnH }],
+    btnSize: font(s, 0.045),
+  }
+}
+
+const STATUS = {
+  ok: () => ({ text: 'Updated ' + new Date().toTimeString().slice(0, 5), error: false }),
+  syncing: () => ({ text: 'Syncing…', error: false }),
+  phone: () => ({ text: 'Phone not reachable', error: true }),
+  failed: () => ({ text: 'Sync failed', error: true }),
+}
+
+function drawProfile(scr, s, st, go) {
+  const L = profileLayout(s)
+  const display = st.name || st.login
+  const a = L.avatar, radius = Math.round(a.w * 0.2)
+  rect(scr, a, C.card, radius)
+  label(scr, a, Math.round(a.w * 0.42), display ? display.charAt(0).toUpperCase() : '', C.muted)
+  if (st.login) {
+    const img = document.createElement('img')
+    img.className = 'avatar'
+    img.alt = ''
+    img.src = 'https://github.com/' + encodeURIComponent(st.login) + '.png?size=200'
+    img.onerror = () => img.remove()
+    Object.assign(img.style, { left: a.x + 'px', top: a.y + 'px', width: a.w + 'px', height: a.h + 'px', borderRadius: radius + 'px' })
+    scr.appendChild(img)
+  }
+  label(scr, L.name, L.name.size, display, C.text, L.name.align)
+  label(scr, L.login, L.login.size, '@' + st.login, C.muted, L.login.align)
+  const status = STATUS[st.status]()
+  label(scr, L.status, L.status.size, status.text, status.error ? C.error : C.muted, L.status.align)
+
+  const stat = (b, color, num, cap) => {
+    rect(scr, b, C.card, Math.round(Math.min(b.w, b.h) * 0.18))
+    const numH = Math.round(b.h * 0.58)
+    label(scr, { x: b.x, y: b.y + Math.round(b.h * 0.08), w: b.w, h: numH }, L.numSize, num, color)
+    label(scr, { x: b.x, y: b.y + numH, w: b.w, h: b.h - numH - Math.round(b.h * 0.06) }, L.capSize, cap, C.muted)
+  }
+  stat(L.cards[0], C.text, formatCount(st.followers), 'followers')
+  stat(L.cards[1], C.accent, formatCount(st.cal.ytd), 'in ' + st.cal.year)
+
+  if (L.grid) grid(scr, L.grid, st.cal.levels, firstWeek(st.cal.levels, L.grid.weeks, 0))
+
+  button(scr, L.buttons[0], L.btnSize, 'Details', { primary: true, onTap: () => go('details') })
+  button(scr, L.buttons[1], L.btnSize, 'Refresh', { enabled: st.status !== 'syncing', onTap: () => go('refresh') })
+}
+
+function heatmapLayout(s) {
+  const { w, h, round } = s
+  const m = Math.round(w * (round ? 0.11 : 0.06)), top = Math.round(h * (round ? 0.09 : 0.05))
+  const titleH = Math.round(h * 0.075), subH = Math.round(h * 0.055), headerBottom = top + titleH + subH
+  const btnH = Math.round(h * 0.11), btnGap = Math.round(w * 0.03)
+  const btnW = round ? Math.round(w * 0.27) : Math.floor((w - 2 * m - btnGap) / 2)
+  const btnY = round ? Math.round(h * 0.75) : h - Math.round(w * 0.06) - btnH
+  const weeks = round ? (w < 420 ? 13 : 14) : w < 360 ? 14 : 16
+  const dowW = Math.round(w * 0.055)
+  const gridSpace = round ? Math.round(w * 0.78) - dowW : w - 2 * m - dowW
+  const pitch = Math.floor((gridSpace + 3) / weeks), cellGap = Math.max(2, Math.round(pitch * 0.16))
+  const cell = pitch - cellGap, gridW = weeks * pitch - cellGap, gridH = 7 * pitch - cellGap
+  const monthH = Math.max(16, Math.round(cell * 1.05)), legendH = Math.max(12, Math.round(cell * 0.75)), legendGap = Math.round(h * 0.025)
+  const blockH = monthH + gridH + legendGap + legendH
+  const blockTop = headerBottom + Math.max(0, Math.round((btnY - headerBottom - blockH) / 2))
+  const gridX = Math.round((w - (gridW + dowW)) / 2) + dowW, gridY = blockTop + monthH
+  return {
+    m, top, titleH, subH, round, weeks, pitch, cell, gridX, gridY, gridW, gridH, dowW, monthH,
+    legendY: gridY + gridH + legendGap, legendH,
+    buttons: round
+      ? [{ x: Math.round(w / 2 - btnGap / 2 - btnW), y: btnY, w: btnW, h: btnH }, { x: Math.round(w / 2 + btnGap / 2), y: btnY, w: btnW, h: btnH }]
+      : [{ x: m, y: btnY, w: btnW, h: btnH }, { x: m + btnW + btnGap, y: btnY, w: btnW, h: btnH }],
+  }
+}
+
+function drawHeatmap(scr, s, st, go) {
+  const { w } = s
+  const L = heatmapLayout(s)
+  const { levels, start, total } = st.cal
+  const offset = clampOffset(st.offset, levels, L.weeks)
+  const titleSize = font(s, 0.06), subSize = font(s, 0.038)
+  const range = rangeLabel(start, levels, L.weeks, offset)
+  if (L.round) {
+    label(scr, { x: L.m, y: L.top, w: w - 2 * L.m, h: L.titleH }, titleSize, 'Contributions')
+    label(scr, { x: L.m, y: L.top + L.titleH, w: w - 2 * L.m, h: L.subH }, subSize, range + ' · ' + formatCount(total), C.muted)
+  } else {
+    const half = Math.round((w - 2 * L.m) * 0.62)
+    label(scr, { x: L.m, y: L.top, w: half, h: L.titleH }, titleSize, 'Contributions', C.text, 'left')
+    label(scr, { x: L.m + half, y: L.top, w: w - 2 * L.m - half, h: L.titleH }, titleSize, formatCount(total), C.accent, 'right')
+    label(scr, { x: L.m, y: L.top + L.titleH, w: half, h: L.subH }, subSize, range, C.muted, 'left')
+    label(scr, { x: L.m + half, y: L.top + L.titleH, w: w - 2 * L.m - half, h: L.subH }, subSize, 'last year', C.muted, 'right')
+  }
+  const small = Math.max(14, Math.round(L.cell * 0.8))
+  ;['', 'M', '', 'W', '', 'F', ''].forEach((t, dow) => {
+    if (t) label(scr, { x: L.gridX - L.dowW, y: L.gridY + dow * L.pitch, w: L.dowW - 3, h: L.cell }, small, t, C.muted, 'left')
+  })
+  monthLabels(start, levels, L.weeks, offset).forEach((mo) => {
+    label(scr, { x: L.gridX + mo.col * L.pitch, y: L.gridY - L.monthH, w: L.pitch * 3, h: L.monthH }, small, mo.text, C.muted, 'left')
+  })
+  grid(scr, { x: L.gridX, y: L.gridY, weeks: L.weeks, pitch: L.pitch, cell: L.cell }, levels, firstWeek(levels, L.weeks, offset))
+
+  const lg = L.legendH, lgGap = Math.max(3, Math.round(lg * 0.3)), wordW = Math.round(small * 2.6)
+  const legendW = wordW * 2 + LEVEL_COLORS.length * (lg + lgGap) + lgGap
+  const legendX = L.round ? Math.round((w - legendW) / 2) : L.gridX + L.gridW - legendW
+  label(scr, { x: legendX, y: L.legendY - 4, w: wordW, h: lg + 8 }, small, 'Less', C.muted, 'right')
+  LEVEL_COLORS.forEach((color, i) => {
+    rect(scr, { x: legendX + wordW + lgGap + i * (lg + lgGap), y: L.legendY, w: lg, h: lg }, i === 0 ? C.border : color, Math.max(2, Math.round(lg * 0.22)))
+  })
+  label(scr, { x: legendX + wordW + lgGap + LEVEL_COLORS.length * (lg + lgGap), y: L.legendY - 4, w: wordW, h: lg + 8 }, small, 'More', C.muted, 'left')
+
+  const btnSize = font(s, 0.045)
+  button(scr, L.buttons[0], btnSize, '‹ Older', { enabled: offset < maxOffset(levels, L.weeks), onTap: () => go('older') })
+  button(scr, L.buttons[1], btnSize, 'Newer ›', { enabled: offset > 0, onTap: () => go('newer') })
+}
+
+function drawQr(scr, s, st) {
+  const { w, h } = s
+  if (!st.login) {
+    label(scr, { x: 0, y: 0, w, h }, font(s, 0.06), 'Sync your profile first', C.muted)
+    return
+  }
+  const side = Math.round(Math.min(w, h) * (s.round ? 0.5 : 0.6))
+  const pad = Math.round(side * 0.08)
+  const textH = font(s, 0.065) + 12
+  const top = Math.round((h - (side + 2 * pad + textH)) / 2)
+  const x = Math.round((w - side) / 2), y = top + pad
+  rect(scr, { x: x - pad, y: y - pad, w: side + 2 * pad, h: side + 2 * pad }, '#fff', pad)
+  const mod = qrEncode('https://github.com/' + st.login)
+  if (mod) {
+    const n = mod.length
+    const canvas = document.createElement('canvas')
+    canvas.className = 'qr'
+    canvas.width = canvas.height = n
+    const ctx = canvas.getContext('2d')
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, n, n)
+    ctx.fillStyle = '#000'
+    mod.forEach((row, yy) => row.forEach((dark, xx) => { if (dark) ctx.fillRect(xx, yy, 1, 1) }))
+    Object.assign(canvas.style, { left: x + 'px', top: y + 'px', width: side + 'px', height: side + 'px' })
+    scr.appendChild(canvas)
+  }
+  label(scr, { x: 0, y: y + side + pad + 8, w, h: textH }, font(s, 0.055), 'github.com/' + st.login, C.muted)
+}
+
+// ---------- page wiring ----------
+const $ = (id) => document.getElementById(id)
+const state = { view: 'profile', offset: 0, status: 'ok', cal: null, calKey: '' }
+const screens = []
+
+function readState() {
+  state.login = $('login').value.trim().replace(/^@/, '')
+  state.name = $('name').value.trim()
+  state.followers = +$('followers').value
+  state.status = $('state').value
+  const activity = +$('activity').value
+  $('followersOut').textContent = formatCount(state.followers)
+  $('activityOut').textContent = activity + '%'
+  const key = state.login.toLowerCase() + '|' + activity
+  if (key !== state.calKey) { state.cal = makeCalendar(state.login, activity); state.calKey = key }
+  document.querySelectorAll('#views button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === state.view)))
+}
+
+function go(action) {
+  if (action === 'details' || action === 'profile' || action === 'qr') {
+    state.view = action
+    if (action === 'details') state.offset = 0
+  } else if (action === 'older') state.offset += 4
+  else if (action === 'newer') state.offset = Math.max(0, state.offset - 4)
+  else if (action === 'refresh') {
+    $('state').value = 'syncing'
+    render()
+    setTimeout(() => { $('state').value = 'ok'; render() }, 900)
+    return
+  }
+  render()
+}
+
+function render() {
+  readState()
+  // Keep the scroll offset valid for the widest grid.
+  state.offset = Math.min(state.offset, Math.max(...screens.map((sc) => maxOffset(state.cal.levels, heatmapLayout(sc.dev).weeks))))
+  screens.forEach((sc) => sc.draw())
+}
+
+for (const dev of DEVICES) {
+  const fig = document.createElement('figure')
+  fig.className = 'device'
+  const bezel = document.createElement('div')
+  bezel.className = 'bezel ' + (dev.round ? 'round' : 'square')
+  const scr = document.createElement('div')
+  scr.className = 'screen ' + (dev.round ? 'round' : 'square')
+  const scale = dev.display / dev.w
+  Object.assign(scr.style, { width: dev.w + 'px', height: dev.h + 'px', transform: `scale(${scale})` })
+  const holder = document.createElement('div')
+  Object.assign(holder.style, { width: dev.w * scale + 'px', height: dev.h * scale + 'px' })
+  holder.appendChild(scr)
+  bezel.appendChild(holder)
+  const cap = document.createElement('figcaption')
+  cap.textContent = dev.name
+  fig.append(bezel, cap)
+  $('stage').appendChild(fig)
+
+  // Swipe left on the profile opens the QR code; swipe right goes back.
+  let startX = null
+  scr.addEventListener('pointerdown', (e) => { startX = e.clientX })
+  scr.addEventListener('pointerup', (e) => {
+    if (startX == null) return
+    const dx = e.clientX - startX
+    startX = null
+    if (dx < -30 && state.view === 'profile') go('qr')
+    else if (dx > 30 && state.view !== 'profile') go('profile')
+  })
+
+  const s = { w: dev.w, h: dev.h, round: dev.round }
+  screens.push({
+    dev: s,
+    draw() {
+      scr.replaceChildren()
+      if (state.view === 'details') drawHeatmap(scr, s, state, go)
+      else if (state.view === 'qr') drawQr(scr, s, state)
+      else drawProfile(scr, s, state, go)
+    },
+  })
+}
+const hint = document.createElement('p')
+hint.className = 'stage-hint'
+hint.textContent = 'Swipe left on the profile for the QR code, swipe right to go back.'
+$('stage').appendChild(hint)
+
+document.querySelectorAll('#views button').forEach((b) => b.addEventListener('click', () => go(b.dataset.view)))
+$('controls').addEventListener('input', render)
+render()
+</script>
+</body>
+</html>
