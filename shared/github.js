@@ -19,6 +19,7 @@ export const PROFILE_QUERY = `query($login: String!) {
     login
     name
     avatarUrl(size: 200)
+    followers { totalCount }
     contributionsCollection {
       contributionCalendar {
         totalContributions
