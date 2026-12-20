@@ -1,6 +1,6 @@
 import { createWidget, widget, prop, align, text_style } from '@zos/ui'
 import { onDigitalCrown, offDigitalCrown, KEY_HOME } from '@zos/interaction'
-import { COLORS, button, createGrid, font, formatCount, getScreen, label, loadProfile } from './common'
+import { COLORS, button, createGrid, font, formatCount, getScreen, hideStatusBar, label, loadProfile } from './common'
 import { LEVEL_COLORS, clampOffset, firstWeek, maxOffset, monthLabels, rangeLabel } from '../shared/grid'
 
 const DOW_LABELS = ['', 'M', '', 'W', '', 'F', '']
@@ -60,6 +60,10 @@ Page({
   state: {
     offset: 0,
     crownAcc: 0,
+  },
+
+  onInit() {
+    hideStatusBar()
   },
 
   build() {

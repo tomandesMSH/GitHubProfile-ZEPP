@@ -9,6 +9,7 @@ import {
   font,
   formatCount,
   getScreen,
+  hideStatusBar,
   label,
   loadProfile,
   saveProfile,
@@ -65,6 +66,7 @@ Page(
 
     onInit() {
       this.state.alive = true
+      hideStatusBar()
     },
 
     build() {

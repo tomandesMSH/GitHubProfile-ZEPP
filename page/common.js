@@ -1,5 +1,6 @@
 import { getDeviceInfo, SCREEN_SHAPE_ROUND } from '@zos/device'
 import { LocalStorage } from '@zos/storage'
+import * as zosUi from '@zos/ui'
 import { createWidget, widget, align, prop, text_style } from '@zos/ui'
 import { cellColor } from '../shared/grid'
 
@@ -17,6 +18,15 @@ export const COLORS = {
   error: 0xf85149,
   disabledBg: 0x0d1117,
   disabledText: 0x484f58,
+}
+
+/** The system title bar overlaps the top of the page on square watches; we draw our own header. */
+export function hideStatusBar() {
+  try {
+    if (typeof zosUi.setStatusBarVisible === 'function') zosUi.setStatusBarVisible(false)
+  } catch (e) {
+    // not supported on this device
+  }
 }
 
 // Real pixel sizes; getDeviceInfo is not scaled by designWidth.
