@@ -101,6 +101,13 @@ Then open **GitHub Profile** on the watch. It syncs on launch. The **Status** ca
 - **Profile:** tap **Heatmap** to open the full heatmap, or **Refresh** to sync again (this also re-sends the avatar). The status line shows when the data was last updated, or *Phone not reachable*.
 - **Heatmap:** the newest week is on the right. **‹ Older** goes 4 weeks back and **Newer ›** goes 4 weeks forward; the one that can't be used is dimmed. The digital crown moves one week at a time. The header shows the visible date range and your total for the last year. Swipe right or press back to return.
 
+## Troubleshooting
+
+The phone settings page has a **Status** card:
+
+- **Sync:** the last GitHub sync result, or the error (bad token, unknown user, …).
+- **Avatar:** where the avatar pipeline stopped: `download: …`, `convert .jpg/.png: …`, `read: …` (phone couldn't read the converted file), or `Watch: …` (chunk transfer or file write failed on the watch). It shows *On watch · data://… · N B on watch* once the watch has written and displayed it. Until then, the watch shows your initial in the avatar box.
+
 ## Development
 
 ```sh
