@@ -74,11 +74,11 @@ Page({
     const titleSize = font(s, 0.06)
     const subSize = font(s, 0.038)
     if (L.round) {
-      label({ x: L.m, y: L.top, w: w - 2 * L.m, h: L.titleH, text_size: titleSize, text: 'Contribtions' })
+      label({ x: L.m, y: L.top, w: w - 2 * L.m, h: L.titleH, text_size: titleSize, text: 'Contributions' })
       this.rangeText = label({ x: L.m, y: L.top + L.titleH, w: w - 2 * L.m, h: L.subH, text_size: subSize, color: COLORS.muted, text: '' })
     } else {
       const half = Math.round((w - 2 * L.m) * 0.62)
-      label({ x: L.m, y: L.top, w: half, h: L.titleH, text_size: titleSize, align_h: align.LEFT, text: 'Contribtions' })
+      label({ x: L.m, y: L.top, w: half, h: L.titleH, text_size: titleSize, align_h: align.LEFT, text: 'Contributions' })
       this.totalText = label({
         x: L.m + half, y: L.top, w: w - 2 * L.m - half, h: L.titleH,
         text_size: titleSize, color: COLORS.accent, align_h: align.RIGHT, text: '',
