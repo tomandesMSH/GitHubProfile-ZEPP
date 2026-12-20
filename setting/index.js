@@ -7,6 +7,7 @@
 const KEY_USERNAME = 'username'
 const KEY_TOKEN = 'token'
 const KEY_STATUS = 'status'
+const KEY_AVATAR_STATUS = 'avatarStatus'
 
 const C = {
   text: '#1f2328',
@@ -75,6 +76,7 @@ AppSettingsPage({
     const token = settingsStorage.getItem(KEY_TOKEN) || ''
     const masked = token ? MASK + token.slice(-4) : ''
     const sync = readStatus(settingsStorage, KEY_STATUS)
+    const avatar = readStatus(settingsStorage, KEY_AVATAR_STATUS)
 
     return View({ style: S.page }, [
       line('GitHub Profile', S.title),
@@ -127,6 +129,7 @@ AppSettingsPage({
       line('STATUS', S.section),
       View({ style: S.card }, [
         statusRow('Sync', sync, 'Open the app on your watch to sync.', true),
+        statusRow('Avatar', avatar, 'Not sent yet.', false),
       ]),
       gap(24),
 
