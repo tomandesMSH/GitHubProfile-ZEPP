@@ -70,7 +70,7 @@ npm install
 
 ### 3. Set your app ID
 
-`app.json` ships with the placeholder `"appId": 20001`. To install on a real device, create a mini program in the [Zepp Open Platform console](https://console.zepp.com) and put its app ID in `app.json` → `app.appId`.
+`app.json` ships with `"appId": 1094823` (unregistered). To use your own, create a mini program in the [Zepp Open Platform console](https://console.zepp.com) and put its app ID in `app.json` → `app.appId`.
 
 ### 4. Create a GitHub token
 
