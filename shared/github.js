@@ -72,7 +72,7 @@ export function compactProfile(user) {
   if (days.length) {
     const firstMs = parseDate(days[0].date)
     const firstWeekday = new Date(firstMs).getUTCDay()
-    start = formatDate(firstMs)
+    start = formatDate(firstMs - firstWeekday * DAY_MS)
     levels = 'x'.repeat(firstWeekday)
 
     // Index by date so gaps (should not happen) stay aligned with the calendar.
