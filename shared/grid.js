@@ -75,6 +75,7 @@ export function rangeLabel(start, levels, visibleWeeks, offset) {
   const first = firstWeek(levels, visibleWeeks, offset)
   let firstDay = first * 7
   let lastDay = Math.min((first + visibleWeeks) * 7, levels.length) - 1
+  while (firstDay <= lastDay && levels.charAt(firstDay) === 'x') firstDay++
   while (lastDay >= firstDay && levels.charAt(lastDay) === 'x') lastDay--
   if (firstDay > lastDay) return ''
   return shortDate(startMs + firstDay * DAY_MS) + ' – ' + shortDate(startMs + lastDay * DAY_MS)
