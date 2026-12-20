@@ -50,7 +50,7 @@ The same object also carries `stars` (total), `changes` (since the last sync) an
 
 ### Repositories, Actions and "new since last check"
 
-- **Which repos:** the ones pinned in the phone settings (`name` for your own, or `owner/name`, up to 10). With none pinned, your 5 most recently pushed repos. A pinned repo GitHub can't resolve (typo, private, deleted) shows as *Not found or no access* and doesn't break the sync.
+- **Which repos:** the ones pinned in the phone settings (up to 10). The settings page can't call GitHub itself, so the side service writes your 50 most recently pushed repo names to `settingsStorage` (`repoChoices`). It does this on every sync (as part of the same GraphQL request) and when the settings page asks (**Load my repositories**, or a changed username or token). The page shows them with a **Pin** button each; other owners' repos are typed as `owner/name`. With none pinned, your 5 most recently pushed repos. A pinned repo GitHub can't resolve (typo, private, deleted) shows as *Not found or no access* and doesn't break the sync.
 - **One GraphQL request** returns the profile, the calendar, every repo's stars, forks, open issues and PRs, the last push, and the 3 newest open issues. Pinned repos are fetched as aliases (`p0`…`p9`), with their names passed as GraphQL variables.
 - **Total stars** is the sum over your own non-fork repos. It comes from the same request: one page of 100 sorted by stars, plus more pages only if needed.
 - **Actions:** `GET /repos/{owner}/{repo}/actions/runs?per_page=1` for each repo, in parallel. The phone keeps each answer's `ETag` and sends `If-None-Match`, so an unchanged repo gets a `304`, which [doesn't count against the rate limit](https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api#use-conditional-requests-if-appropriate). Disabled Actions (`404`) show as grey.
@@ -120,7 +120,7 @@ In the Zepp app, open the mini program's settings (Profile → your watch → Ap
 
 1. Enter your **GitHub username**.
 2. Paste your **personal access token**.
-3. Optional: under **Repositories**, add repos to pin (`name` or `owner/name`). Leave it empty to follow your 5 most recently pushed repos.
+3. Optional: under **Repositories**, tap **Pin** next to the repos you want on the watch. The list shows your own repos (newest push first). It loads after the first sync, or straight away with **Load my repositories**. Repos of other people or organisations can be added as `owner/name`. With nothing pinned, the watch follows your 5 most recently pushed repos.
 
 Then open **GitHub Profile** on the watch. It syncs on launch. The **Status** card in the phone settings shows the result or any error.
 
@@ -130,8 +130,9 @@ Then open **GitHub Profile** on the watch. It syncs on launch. The **Status** ca
 - **QR code:** swipe from right to left on the profile to show a QR code linking to `https://github.com/<username>`. Swipe right or press back to return.
 - **Heatmap:** the newest week is on the right. **‹** goes 4 weeks back and **›** goes 4 weeks forward; the one that can't be used is dimmed. The digital crown moves one week at a time. The header shows the visible date range and your total for the last year. **Repos** opens the repository list. Swipe right or press back to return.
 - **Repos:** scroll with the crown or by swiping, and tap a repo for its details. Swipe right or press back to return.
+- **Repo QR code:** swipe from right to left on a repo's page for a QR code linking to `https://github.com/<owner>/<repo>`.
 
-Navigation: **Profile → Details (heatmap) → Repos → repo**. Swiping left on the profile opens the QR code.
+Navigation: **Profile → Details (heatmap) → Repos → repo**. Swiping left on the profile or on a repo opens its QR code.
 
 ## Troubleshooting
 
