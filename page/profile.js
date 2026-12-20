@@ -238,7 +238,7 @@ Page(
 
         const name = 'gh-avatar.png'
         writeFileSync({ path: name, data: bytes.buffer })
-        const path = name
+        const path = 'data://' + name
 
         saveAvatar({ path, file: name, key })
         this.showAvatar(path)
