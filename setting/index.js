@@ -128,6 +128,17 @@ AppSettingsPage({
       View({ style: S.card }, [
         statusRow('Sync', sync, 'Open the app on your watch to sync.', true),
       ]),
+      gap(24),
+
+      line('HOW TO GET A TOKEN', S.section),
+      View({ style: S.card }, [
+        View({ style: S.field }, [
+          line('1. On github.com open Settings → Developer settings → Personal access tokens → Fine-grained tokens.', S.step),
+          line('2. Generate new token. Repository access: Public repositories.', S.step),
+          line('3. Leave all permissions empty and generate.', S.step),
+          line('4. Copy the token (starts with github_pat_) and paste it above.', S.step),
+        ]),
+      ]),
     ])
   },
 })
