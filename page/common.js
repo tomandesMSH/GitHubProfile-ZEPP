@@ -1,7 +1,8 @@
 import { getDeviceInfo, SCREEN_SHAPE_ROUND } from '@zos/device'
 import { LocalStorage } from '@zos/storage'
 import * as zosUi from '@zos/ui'
-import { createWidget, widget, align, prop, text_style } from '@zos/ui'
+import { createWidget, widget, align, prop, text_style, event } from '@zos/ui'
+import { Vibrator, VIBRATOR_SCENE_SHORT_STRONG } from '@zos/sensor'
 import { cellColor } from '../shared/grid'
 
 export const COLORS = {
@@ -18,6 +19,15 @@ export const COLORS = {
   error: 0xf85149,
   disabledBg: 0x0d1117,
   disabledText: 0x484f58,
+  grey: 0x6e7681,
+  star: 0xe3b341,
+}
+
+/** Dot colour for the last GitHub Actions run. */
+export function runColor(state) {
+  if (state === 'ok') return COLORS.accent
+  if (state === 'fail') return COLORS.error
+  return COLORS.grey
 }
 
 /** The system title bar overlaps the top of the page on square watches; we draw our own header. */
@@ -122,6 +132,7 @@ export function createGrid({ x, y, weeks, pitch, cell }) {
 
 const KEY_PROFILE = 'profile'
 const KEY_AVATAR = 'avatar'
+const KEY_SELECTED_REPO = 'selectedRepo'
 
 let storage = null
 function store() {
@@ -154,6 +165,44 @@ export function loadAvatar() {
 
 export function saveAvatar(avatar) {
   store().setItem(KEY_AVATAR, JSON.stringify(avatar))
+}
+
+/** The repo the detail page shows (set by the list before navigating). */
+export function selectRepo(id) {
+  store().setItem(KEY_SELECTED_REPO, id)
+}
+
+export function selectedRepo() {
+  return store().getItem(KEY_SELECTED_REPO) || ''
+}
+
+/** Short strong buzz; silently skipped on devices without a motor. */
+export function vibrate() {
+  try {
+    const v = new Vibrator()
+    v.setMode({ mode: VIBRATOR_SCENE_SHORT_STRONG })
+    v.start()
+  } catch (e) {
+    // no vibrator
+  }
+}
+
+/**
+ * Make a group of widgets act as one tappable row inside a scrolling page.
+ * A tap only counts when the finger did not move (so scrolling never opens it).
+ */
+export function onTap(widgets, handler) {
+  let downY = null
+  for (const w of widgets) {
+    w.addEventListener(event.CLICK_DOWN, (info) => {
+      downY = info && typeof info.y === 'number' ? info.y : 0
+    })
+    w.addEventListener(event.CLICK_UP, (info) => {
+      const y = info && typeof info.y === 'number' ? info.y : 0
+      if (downY !== null && Math.abs(y - downY) < 12) handler()
+      downY = null
+    })
+  }
 }
 
 export function formatCount(n) {

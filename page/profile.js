@@ -5,6 +5,7 @@ import { rmSync, statSync, writeFileSync } from '@zos/fs'
 import { BasePage } from '@zeppos/zml/base-page'
 import { decodeBase64 } from '../shared/b64'
 import { firstWeek } from '../shared/grid'
+import { formatChanges, isAlert } from '../shared/repos'
 import {
   COLORS,
   button,
@@ -20,12 +21,14 @@ import {
   loadProfile,
   saveAvatar,
   saveProfile,
+  vibrate,
 } from './common'
 
 // ---------- layouts ----------
 
 // Square screens: header row (avatar left, name/login/status right),
-// two stat cards, a mini heatmap of the latest weeks, buttons at the bottom.
+// three stat cards, the changes line, a mini heatmap of the latest weeks,
+// buttons at the bottom.
 function squareLayout(s) {
   const { w, h } = s
   const m = Math.round(w * 0.06)
@@ -36,10 +39,12 @@ function squareLayout(s) {
   const statsY = top + A + Math.round(h * 0.035)
   const cardH = Math.round(h * 0.16)
   const gap = Math.round(w * 0.03)
-  const cardW = Math.floor((w - 2 * m - gap) / 2)
+  const cardW = Math.floor((w - 2 * m - 2 * gap) / 3)
   const btnH = Math.round(h * 0.11)
   const btnY = h - m - btnH
-  const gridTop = statsY + cardH + Math.round(h * 0.035)
+  const changesY = statsY + cardH + Math.round(h * 0.012)
+  const changesH = Math.round(h * 0.06)
+  const gridTop = changesY + changesH + Math.round(h * 0.015)
   let pitch = Math.max(8, Math.floor(w * 0.05))
   // Shrink cells if the grid would collide with the buttons.
   while (pitch > 8 && gridTop + 7 * pitch > btnY - Math.round(h * 0.03)) pitch--
@@ -52,12 +57,10 @@ function squareLayout(s) {
     name: { x: textX, y: top, w: textW, h: Math.round(A * 0.42), text_size: font(s, 0.068), align_h: align.LEFT },
     login: { x: textX, y: top + Math.round(A * 0.42), w: textW, h: Math.round(A * 0.3), text_size: font(s, 0.045), align_h: align.LEFT },
     status: { x: textX, y: top + Math.round(A * 0.72), w: textW, h: Math.round(A * 0.28), text_size: font(s, 0.036), align_h: align.LEFT },
-    cards: [
-      { x: m, y: statsY, w: cardW, h: cardH },
-      { x: m + cardW + gap, y: statsY, w: cardW, h: cardH },
-    ],
-    numSize: font(s, 0.08),
+    cards: [0, 1, 2].map((i) => ({ x: m + i * (cardW + gap), y: statsY, w: cardW, h: cardH })),
+    numSize: font(s, 0.07),
     capSize: font(s, 0.036),
+    changes: { x: m, y: changesY, w: w - 2 * m, h: changesH, text_size: font(s, 0.04) },
     grid: { x: Math.round((w - gridW) / 2), y: gridTop, weeks, pitch, cell: pitch - cellGap },
     buttons: [
       { x: m, y: btnY, w: btnW, h: btnH },
@@ -79,9 +82,10 @@ function roundLayout(s) {
   y += Math.round(h * 0.075)
   const login = { x: textX, y, w: textW, h: Math.round(h * 0.06), text_size: font(s, 0.045) }
   y += Math.round(h * 0.075)
-  const cardW = Math.round(w * 0.33)
+  const cardW = Math.round(w * 0.26)
   const cardH = Math.round(h * 0.15)
-  const gap = Math.round(w * 0.03)
+  const gap = Math.round(w * 0.025)
+  const btnW = Math.round(w * 0.33)
   const btnY = Math.round(h * 0.71)
   const btnH = Math.round(h * 0.11)
   const statusW = Math.round(w * 0.56)
@@ -90,16 +94,14 @@ function roundLayout(s) {
     name,
     login,
     status: { x: Math.round((w - statusW) / 2), y: btnY + btnH + Math.round(h * 0.02), w: statusW, h: Math.round(h * 0.06), text_size: font(s, 0.036) },
-    cards: [
-      { x: Math.round(w / 2 - gap / 2 - cardW), y, w: cardW, h: cardH },
-      { x: Math.round(w / 2 + gap / 2), y, w: cardW, h: cardH },
-    ],
-    numSize: font(s, 0.07),
-    capSize: font(s, 0.036),
+    cards: [-1, 0, 1].map((i) => ({ x: Math.round(w / 2 - cardW / 2 + i * (cardW + gap)), y, w: cardW, h: cardH })),
+    numSize: font(s, 0.06),
+    capSize: font(s, 0.034),
+    changes: { x: textX, y: y + cardH, w: textW, h: btnY - y - cardH, text_size: font(s, 0.038) },
     grid: null,
     buttons: [
-      { x: Math.round(w / 2 - gap / 2 - cardW), y: btnY, w: cardW, h: btnH },
-      { x: Math.round(w / 2 + gap / 2), y: btnY, w: cardW, h: btnH },
+      { x: Math.round(w / 2 - gap / 2 - btnW), y: btnY, w: btnW, h: btnH },
+      { x: Math.round(w / 2 + gap / 2), y: btnY, w: btnW, h: btnH },
     ],
     btnSize: font(s, 0.045),
   }
@@ -143,7 +145,9 @@ Page(
         return { num, cap }
       }
       this.followers = stat(L.cards[0], COLORS.text, 'followers')
-      this.contribs = stat(L.cards[1], COLORS.accent, 'this year')
+      this.starsStat = stat(L.cards[1], COLORS.star, 'stars')
+      this.contribs = stat(L.cards[2], COLORS.accent, 'this year')
+      this.changesText = label({ ...L.changes, color: COLORS.muted, text: '' })
 
       if (L.grid) this.grid = createGrid(L.grid)
 
@@ -173,10 +177,25 @@ Page(
       this.loginText.setProperty(prop.TEXT, '@' + p.login)
       this.initials.setProperty(prop.TEXT, display ? display.charAt(0).toUpperCase() : '')
       this.followers.num.setProperty(prop.TEXT, formatCount(p.followers))
+      this.starsStat.num.setProperty(prop.TEXT, typeof p.stars === 'number' ? formatCount(p.stars) : '–')
+      this.renderChanges(p.changes)
       this.contribs.num.setProperty(prop.TEXT, formatCount(p.ytd))
       this.contribs.cap.setProperty(prop.TEXT, p.year ? 'in ' + p.year : 'this year')
       if (this.grid && p.levels) this.grid.draw(p.levels, firstWeek(p.levels, this.L.grid.weeks, 0))
       if (p.fetchedAt) this.setStatus('Updated ' + clock(p.fetchedAt))
+    },
+
+    // "+3 ★ · 1 new issue" since the previous sync, in red when a build failed.
+    renderChanges(c) {
+      let text = ''
+      let color = COLORS.muted
+      if (c && c.first) text = 'First check: changes show from the next sync'
+      else if (c) {
+        text = formatChanges(c)
+        if (text) color = c.failed && c.failed.length ? COLORS.error : COLORS.accent
+        else text = 'No changes since ' + clock(c.since)
+      }
+      this.changesText.setProperty(prop.MORE, { ...this.L.changes, text, color })
     },
 
     setStatus(text, isError) {
@@ -214,13 +233,19 @@ Page(
       this.refreshBtn.setEnabled(false)
       this.setStatus('Syncing…')
       try {
-        const res = await this.request({ method: 'github.profile' }, { timeout: 30000 })
+        const res = await this.request({ method: 'github.profile' }, { timeout: 45000 })
         if (!this.state.alive) return
         if (!res || !res.ok) throw new Error((res && res.error) || 'Sync failed')
 
         const profile = { ...res.data, fetchedAt: res.data.fetchedAt || Date.now() }
         saveProfile(profile)
         this.render(profile)
+
+        // Only fresh results buzz (never the cached copy shown on launch).
+        if (isAlert(profile.changes)) {
+          vibrate()
+          showToast({ content: formatChanges(profile.changes) })
+        }
 
         // Re-send the avatar when it changed, was never confirmed, or on a manual refresh.
         const key = profile.avatarUrl + '#' + this.avatarSize
