@@ -51,6 +51,10 @@ export function label(props) {
   })
 }
 
+export function card({ x, y, w, h }) {
+  return createWidget(widget.FILL_RECT, { x, y, w, h, radius: Math.round(Math.min(w, h) * 0.18), color: COLORS.card })
+}
+
 /**
  * Pill button with an enabled/disabled state. `onTap` is ignored while
  * disabled; the disabled look is applied with prop.MORE (all props resent).
