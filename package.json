@@ -7,7 +7,8 @@
     "build": "zeus build",
     "dev": "zeus dev",
     "preview": "zeus preview",
-    "test": "node --no-warnings --test \"tests/*.test.mjs\""
+    "test": "node --no-warnings --test \"tests/*.test.mjs\"",
+    "icon": "node tools/make-icon.mjs"
   },
   "dependencies": {
     "@zeppos/zml": "0.0.50"
