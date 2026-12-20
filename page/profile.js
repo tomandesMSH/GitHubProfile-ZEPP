@@ -179,7 +179,24 @@ Page(
       if (!this.state.alive || !this.L) return
       const props = { ...this.L.avatar, src: path, auto_scale: true }
       if (this.avatarImg) this.avatarImg.setProperty(prop.MORE, props)
-      else this.avatarImg = createWidget(widget.IMG, props)
+      else {
+        this.avatarImg = createWidget(widget.IMG, props)
+        this.roundAvatarCorners()
+      }
+    },
+
+    // IMG has no corner radius, so mask the corners: a background-colored
+    // stroke just outside the image whose inner edge has the wanted radius
+    // (inner radius = outer radius - line width). Created after the IMG so it
+    // is drawn on top.
+    roundAvatarCorners() {
+      const a = this.L.avatar
+      const r = Math.round(a.w * 0.2)
+      const t = Math.max(4, Math.round(r * 0.5))
+      createWidget(widget.STROKE_RECT, {
+        x: a.x - t, y: a.y - t, w: a.w + 2 * t, h: a.h + 2 * t,
+        radius: r + t, line_width: t, color: COLORS.bg,
+      })
     },
 
     async refresh(manual) {
