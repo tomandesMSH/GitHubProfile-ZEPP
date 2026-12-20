@@ -1,7 +1,9 @@
 import { createWidget, widget, prop, align } from '@zos/ui'
 import { push } from '@zos/router'
 import { showToast } from '@zos/interaction'
+import { rmSync, statSync, writeFileSync } from '@zos/fs'
 import { BasePage } from '@zeppos/zml/base-page'
+import { decodeBase64 } from '../shared/b64'
 import { firstWeek } from '../shared/grid'
 import {
   COLORS,
@@ -14,7 +16,9 @@ import {
   getScreen,
   hideStatusBar,
   label,
+  loadAvatar,
   loadProfile,
+  saveAvatar,
   saveProfile,
 } from './common'
 
@@ -112,6 +116,7 @@ Page(
 
     onInit() {
       this.state.alive = true
+      this.avatarBusy = false
       hideStatusBar()
     },
 
@@ -121,7 +126,7 @@ Page(
       this.L = L
       this.avatarSize = L.avatar.w
 
-      // Avatar placeholder.
+      // Avatar placeholder; the real image is drawn on top when it arrives.
       createWidget(widget.FILL_RECT, { ...L.avatar, radius: Math.round(L.avatar.w * 0.2), color: COLORS.card })
 
       this.nameText = label({ ...L.name, text: '' })
@@ -146,6 +151,8 @@ Page(
 
       const cached = loadProfile()
       if (cached) this.render(cached)
+      const avatar = loadAvatar()
+      if (avatar && avatar.path) this.showAvatar(avatar.path)
 
       this.refresh(false)
     },
@@ -166,6 +173,13 @@ Page(
       this.statusText.setProperty(prop.MORE, { ...this.L.status, text, color: isError ? COLORS.error : COLORS.muted })
     },
 
+    showAvatar(path) {
+      if (!this.state.alive || !this.L) return
+      const props = { ...this.L.avatar, src: path, auto_scale: true }
+      if (this.avatarImg) this.avatarImg.setProperty(prop.MORE, props)
+      else this.avatarImg = createWidget(widget.IMG, props)
+    },
+
     async refresh(manual) {
       if (this.state.busy) return
       this.state.busy = true
@@ -179,6 +193,11 @@ Page(
         const profile = { ...res.data, fetchedAt: res.data.fetchedAt || Date.now() }
         saveProfile(profile)
         this.render(profile)
+
+        // Only fetch the avatar again when it changed.
+        const key = profile.avatarUrl + '#' + this.avatarSize
+        const avatar = loadAvatar()
+        if (!avatar || avatar.key !== key) this.requestAvatar(profile.avatarUrl, key)
       } catch (e) {
         if (!this.state.alive) return
         const msg = (e && e.message) || String(e)
@@ -189,6 +208,64 @@ Page(
         this.state.busy = false
         if (this.state.alive) this.refreshBtn.setEnabled(true)
       }
+    },
+
+    // The phone converts the avatar to the watch's image format; the watch pulls
+    // it in base64 chunks over messaging, writes it to /data and shows it.
+    async requestAvatar(url, key) {
+      if (this.avatarBusy) return
+      this.avatarBusy = true
+      try {
+        const res = await this.request(
+          { method: 'github.avatar', params: { url, size: this.avatarSize } },
+          { timeout: 60000 },
+        )
+        if (!this.state.alive) return
+        if (!res || !res.ok) {
+          console.log('avatar: ' + (res && res.error))
+          return
+        }
+
+        let b64 = ''
+        for (let i = 0; i < res.chunks; i++) {
+          const part = await this.request({ method: 'github.avatarChunk', params: { index: i } }, { timeout: 20000 })
+          if (!this.state.alive) return
+          if (!part || !part.ok) throw new Error('chunk ' + i + ': ' + ((part && part.error) || 'failed'))
+          b64 += part.data
+        }
+        const bytes = decodeBase64(b64)
+        if (bytes.length !== res.size) throw new Error('size mismatch ' + bytes.length + '/' + res.size)
+
+        const name = 'gh-avatar.png'
+        writeFileSync({ path: name, data: bytes.buffer })
+        const path = name
+
+        saveAvatar({ path, file: name, key })
+        this.showAvatar(path)
+        this.reportAvatar(true, '', path, name)
+      } catch (e) {
+        const msg = (e && e.message) || String(e)
+        console.log('avatar failed: ' + msg)
+        if (this.state.alive) this.reportAvatar(false, msg)
+      } finally {
+        this.avatarBusy = false
+      }
+    },
+
+    reportAvatar(ok, error, path, file) {
+      let size = 0
+      if (file) {
+        try {
+          const st = statSync({ path: file })
+          size = (st && st.size) || 0
+        } catch (e) {
+          // ignore
+        }
+      }
+      this.request(
+        { method: 'github.avatarShown', params: { ok, error: error || '', path: path || '', size } },
+        { timeout: 10000 },
+      ).catch(() => {})
     },
 
     onDestroy() {
