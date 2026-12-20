@@ -161,7 +161,7 @@ AppSettingsPage({
           line(
             repos.length
               ? 'Pinned on the watch, in this order:'
-              : 'Showing your ' + 5 + ' most recently pushed repositories. Add some to pin them instead.',
+              : 'Showing your 5 most recently pushed repositories. Add some to pin them instead.',
             S.hint,
           ),
         ]),

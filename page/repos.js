@@ -1,4 +1,4 @@
-import { createWidget, widget, text_style } from '@zos/ui'
+import { createWidget, widget, align, text_style } from '@zos/ui'
 import { push } from '@zos/router'
 import { STAR } from '../shared/repos'
 import {
@@ -94,10 +94,10 @@ Page({
       })
       const textX = L.rowX + L.pad + L.dot + Math.round(w * 0.025)
       const textW = L.rowX + L.rowW - L.pad - textX
-      const name = label({ x: textX, y: nameY, w: textW, h: nameH, text_size: L.nameSize, align_h: 0, text: repo.n })
+      const name = label({ x: textX, y: nameY, w: textW, h: nameH, text_size: L.nameSize, align_h: align.LEFT, text: repo.n })
       const stats = label({
         x: textX, y: nameY + nameH, w: textW, h: Math.round(L.rowH * 0.36),
-        text_size: L.statSize, color: COLORS.muted, align_h: 0,
+        text_size: L.statSize, color: COLORS.muted, align_h: align.LEFT,
         text: repo.missing
           ? 'Not found or no access'
           : STAR + ' ' + formatCount(repo.s) + ' · ' + plural(repo.i, 'issue') + ' · ' + formatCount(repo.p) + ' PR' + (repo.p === 1 ? '' : 's'),
