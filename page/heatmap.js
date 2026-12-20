@@ -126,6 +126,26 @@ Page({
 
     this.grid = createGrid({ x: L.gridX, y: L.gridY, weeks: L.weeks, pitch: L.pitch, cell: L.cell })
 
+    // Legend: Less ■■■■■ More, right-aligned under the grid (centered on round).
+    const lg = L.legendH
+    const lgGap = Math.max(3, Math.round(lg * 0.3))
+    const wordW = Math.round(small * 2.6)
+    const legendW = wordW * 2 + LEVEL_COLORS.length * (lg + lgGap) + lgGap
+    const legendX = L.round ? Math.round((w - legendW) / 2) : L.gridX + L.gridW - legendW
+    label({ x: legendX, y: L.legendY - 4, w: wordW, h: lg + 8, text_size: small, color: COLORS.muted, align_h: align.RIGHT, text: 'Less' })
+    LEVEL_COLORS.forEach((color, i) => {
+      createWidget(widget.FILL_RECT, {
+        x: legendX + wordW + lgGap + i * (lg + lgGap), y: L.legendY, w: lg, h: lg,
+        radius: Math.max(2, Math.round(lg * 0.22)),
+        // Level 0 is near-black; lift it slightly so it reads as a swatch.
+        color: i === 0 ? COLORS.border : color,
+      })
+    })
+    label({
+      x: legendX + wordW + lgGap + LEVEL_COLORS.length * (lg + lgGap), y: L.legendY - 4, w: wordW, h: lg + 8,
+      text_size: small, color: COLORS.muted, align_h: align.LEFT, text: 'More',
+    })
+
     // Navigation: both always visible; the unavailable direction is dimmed.
     const btnSize = font(s, 0.045)
     this.olderBtn = button({ ...L.buttons[0], text: '‹ Older', text_size: btnSize, onTap: () => this.scrollBy(PAGE_STEP) })
