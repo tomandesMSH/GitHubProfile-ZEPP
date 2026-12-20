@@ -98,7 +98,7 @@ Then open **GitHub Profile** on the watch. It syncs on launch. The **Status** ca
 
 ## Using it on the watch
 
-- **Profile:** tap **Heatmap** to open the full heatmap, or **Refresh** to sync again (this also re-sends the avatar). The status line shows when the data was last updated, or *Phone not reachable*.
+- **Profile:** tap **Details** to open the full heatmap, or **Refresh** to sync again (this also re-sends the avatar). The status line shows when the data was last updated, or *Phone not reachable*.
 - **Heatmap:** the newest week is on the right. **‹ Older** goes 4 weeks back and **Newer ›** goes 4 weeks forward; the one that can't be used is dimmed. The digital crown moves one week at a time. The header shows the visible date range and your total for the last year. Swipe right or press back to return.
 
 ## Troubleshooting

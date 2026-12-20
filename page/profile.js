@@ -147,7 +147,7 @@ Page(
 
       if (L.grid) this.grid = createGrid(L.grid)
 
-      button({ ...L.buttons[0], text: 'Heatmap', text_size: L.btnSize, primary: true, onTap: () => push({ url: 'page/heatmap' }) })
+      button({ ...L.buttons[0], text: 'Details', text_size: L.btnSize, primary: true, onTap: () => push({ url: 'page/heatmap' }) })
       this.refreshBtn = button({ ...L.buttons[1], text: 'Refresh', text_size: L.btnSize, onTap: () => this.refresh(true) })
 
       const cached = loadProfile()
