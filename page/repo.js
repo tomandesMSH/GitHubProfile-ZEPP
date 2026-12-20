@@ -1,4 +1,6 @@
 import { createWidget, widget, align, text_style } from '@zos/ui'
+import { push } from '@zos/router'
+import { onGesture, offGesture, GESTURE_LEFT } from '@zos/interaction'
 import { STAR, runLabel, timeAgo } from '../shared/repos'
 import {
   COLORS,
@@ -11,10 +13,12 @@ import {
   loadProfile,
   runColor,
   selectedRepo,
+  setQrTarget,
 } from './common'
 
 // One repo: stars, forks, open issues and PRs, last push, the last Actions run,
 // and the titles of the three newest open issues. Scrolls if needed.
+// Swipe right-to-left for a QR code of the repo, like on the profile.
 
 function layout(s) {
   const { w, h, round } = s
@@ -56,6 +60,16 @@ Page({
       label({ x: 0, y: 0, w, h, text_size: font(s, 0.045), color: COLORS.muted, text: 'Repository not found' })
       return
     }
+
+    onGesture({
+      callback: (event) => {
+        if (event !== GESTURE_LEFT) return false
+        setQrTarget(repo.id)
+        push({ url: 'page/qr' })
+        return true
+      },
+    })
+    this.gestureBound = true
 
     let y = L.top
     const titleH = Math.round(h * 0.08)
@@ -115,5 +129,9 @@ Page({
     })
 
     createWidget(widget.FILL_RECT, { x: 0, y, w, h: L.bottomPad, color: COLORS.bg })
+  },
+
+  onDestroy() {
+    if (this.gestureBound) offGesture()
   },
 })
