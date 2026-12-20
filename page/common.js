@@ -160,7 +160,8 @@ export function formatCount(n) {
   if (typeof n !== 'number') return '–'
   if (n >= 100000) return Math.round(n / 1000) + 'k'
   if (n >= 10000) return (n / 1000).toFixed(1).replace(/\.0$/, '') + 'k'
-  return String(n)
+  // 2093 -> "2,093"
+  return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
 }
 
 export function clock(ms) {
