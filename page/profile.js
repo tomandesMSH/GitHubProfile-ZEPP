@@ -126,8 +126,9 @@ Page(
       this.L = L
       this.avatarSize = L.avatar.w
 
-      // Avatar placeholder; the real image is drawn on top when it arrives.
+      // Avatar placeholder with initials; the real image is drawn on top when it arrives.
       createWidget(widget.FILL_RECT, { ...L.avatar, radius: Math.round(L.avatar.w * 0.2), color: COLORS.card })
+      this.initials = label({ ...L.avatar, text_size: Math.round(L.avatar.w * 0.42), color: COLORS.muted, text: '' })
 
       this.nameText = label({ ...L.name, text: '' })
       this.loginText = label({ ...L.login, color: COLORS.muted, text: '' })
@@ -161,6 +162,7 @@ Page(
       const display = p.name || p.login
       this.nameText.setProperty(prop.TEXT, display)
       this.loginText.setProperty(prop.TEXT, '@' + p.login)
+      this.initials.setProperty(prop.TEXT, display ? display.charAt(0).toUpperCase() : '')
       this.followers.num.setProperty(prop.TEXT, formatCount(p.followers))
       this.contribs.num.setProperty(prop.TEXT, formatCount(p.ytd))
       this.contribs.cap.setProperty(prop.TEXT, p.year ? 'in ' + p.year : 'this year')
