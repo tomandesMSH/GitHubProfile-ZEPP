@@ -1,6 +1,6 @@
 import { createWidget, widget, prop, align } from '@zos/ui'
 import { push } from '@zos/router'
-import { showToast } from '@zos/interaction'
+import { showToast, onGesture, offGesture, GESTURE_LEFT } from '@zos/interaction'
 import { rmSync, statSync, writeFileSync } from '@zos/fs'
 import { BasePage } from '@zeppos/zml/base-page'
 import { decodeBase64 } from '../shared/b64'
@@ -155,6 +155,15 @@ Page(
       const avatar = loadAvatar()
       if (avatar && avatar.path) this.showAvatar(avatar.path)
 
+      // Swipe right-to-left opens the QR code of the GitHub profile.
+      onGesture({
+        callback: (event) => {
+          if (event !== GESTURE_LEFT) return false
+          push({ url: 'page/qr' })
+          return true
+        },
+      })
+
       this.refresh(false)
     },
 
@@ -298,6 +307,7 @@ Page(
 
     onDestroy() {
       this.state.alive = false
+      offGesture()
     },
   }),
 )
