@@ -1,7 +1,7 @@
 // Pure helpers for the "My repos" feature, shared by the side service, the
 // watch pages and the unit tests. Nothing in here touches the network.
 
-import { MAX_REPOS } from './github'
+import { MAX_REPOS } from './github.js'
 
 export const STAR = '★'
 
