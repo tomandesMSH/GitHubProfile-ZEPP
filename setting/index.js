@@ -8,6 +8,9 @@ const KEY_USERNAME = 'username'
 const KEY_TOKEN = 'token'
 const KEY_STATUS = 'status'
 const KEY_AVATAR_STATUS = 'avatarStatus'
+const KEY_REPOS = 'repos'
+const KEY_REPO_STATUS = 'repoStatus'
+const MAX_REPOS = 10
 
 const C = {
   text: '#1f2328',
@@ -40,6 +43,9 @@ const S = {
   statusRow: { padding: '12px 0', display: 'flex', flexDirection: 'row', alignItems: 'flex-start' },
   statusKey: { fontSize: '14px', fontWeight: '600', color: C.text, width: '72px' },
   linkBtn: { fontSize: '14px', color: C.red, background: 'transparent', padding: '0', marginTop: '8px' },
+  repoRow: { padding: '10px 0', display: 'flex', flexDirection: 'row', alignItems: 'center' },
+  repoName: { fontSize: '15px', color: C.text },
+  smallLinkBtn: { fontSize: '14px', color: C.red, background: 'transparent', padding: '0' },
 }
 
 /** A block-level line of text. */
@@ -70,6 +76,26 @@ function statusRow(name, status, emptyText, first) {
 
 const MASK = '••••••••'
 
+function readRepos(storage) {
+  try {
+    const list = JSON.parse(storage.getItem(KEY_REPOS) || '[]')
+    return Array.isArray(list) ? list.filter((x) => typeof x === 'string') : []
+  } catch (e) {
+    return []
+  }
+}
+
+/** "https://github.com/a/b", "@a/b", "a/b" or "b" → "a/b" or "b"; null when invalid. */
+function cleanRepo(value) {
+  const text = String(value || '')
+    .trim()
+    .replace(/^https?:\/\/(www\.)?github\.com\//i, '')
+    .replace(/^@/, '')
+    .replace(/\.git$/i, '')
+    .replace(/\/+$/, '')
+  return /^([A-Za-z0-9-]{1,39}\/)?[A-Za-z0-9._-]{1,100}$/.test(text) ? text : null
+}
+
 AppSettingsPage({
   build({ settingsStorage }) {
     const username = settingsStorage.getItem(KEY_USERNAME) || ''
@@ -77,11 +103,14 @@ AppSettingsPage({
     const masked = token ? MASK + token.slice(-4) : ''
     const sync = readStatus(settingsStorage, KEY_STATUS)
     const avatar = readStatus(settingsStorage, KEY_AVATAR_STATUS)
+    const repoStatus = readStatus(settingsStorage, KEY_REPO_STATUS)
+    const repos = readRepos(settingsStorage)
+    const saveRepos = (list) => settingsStorage.setItem(KEY_REPOS, JSON.stringify(list))
 
     return View({ style: S.page }, [
       line('GitHub Profile', S.title),
       gap(4),
-      line('Shows your GitHub profile and contribution heatmap on your watch.', S.subtitle),
+      line('Shows your GitHub profile, contribution heatmap and repositories on your watch.', S.subtitle),
       gap(24),
 
       line('ACCOUNT', S.section),
@@ -126,9 +155,61 @@ AppSettingsPage({
       ]),
       gap(24),
 
+      line('REPOSITORIES', S.section),
+      View({ style: S.card }, [
+        View({ style: S.field }, [
+          line(
+            repos.length
+              ? 'Pinned on the watch, in this order:'
+              : 'Showing your ' + 5 + ' most recently pushed repositories. Add some to pin them instead.',
+            S.hint,
+          ),
+        ]),
+        ...repos.map((name, i) =>
+          View({ style: { ...S.repoRow, ...S.divider } }, [
+            View({ style: { flex: 1 } }, [Text({ style: S.repoName }, [name])]),
+            Button({
+              label: 'Remove',
+              style: S.smallLinkBtn,
+              onClick: () => saveRepos(repos.filter((_, j) => j !== i)),
+            }),
+          ]),
+        ),
+        repos.length < MAX_REPOS
+          ? View({ style: { ...S.field, ...S.divider } }, [
+              TextInput({
+                label: 'Add a repository',
+                placeholder: 'name or owner/name',
+                value: '',
+                maxLength: 140,
+                labelStyle: S.inputLabel,
+                subStyle: S.inputValue,
+                onChange: (val) => {
+                  const name = cleanRepo(val)
+                  if (!name) return
+                  if (repos.some((r) => r.toLowerCase() === name.toLowerCase())) return
+                  saveRepos([...repos, name].slice(0, MAX_REPOS))
+                },
+              }),
+              line('Up to ' + MAX_REPOS + '. A bare name means one of your own repositories.', S.hint, { marginTop: '6px' }),
+            ])
+          : line('Maximum of ' + MAX_REPOS + ' reached.', S.hint, { padding: '12px 0', ...S.divider }),
+        repos.length
+          ? View({ style: { paddingBottom: '12px' } }, [
+              Button({
+                label: 'Use most recently pushed instead',
+                style: S.linkBtn,
+                onClick: () => settingsStorage.removeItem(KEY_REPOS),
+              }),
+            ])
+          : null,
+      ]),
+      gap(24),
+
       line('STATUS', S.section),
       View({ style: S.card }, [
         statusRow('Sync', sync, 'Open the app on your watch to sync.', true),
+        statusRow('Repos', repoStatus, 'Not synced yet.', false),
         statusRow('Avatar', avatar, 'Not sent yet.', false),
       ]),
       gap(24),
