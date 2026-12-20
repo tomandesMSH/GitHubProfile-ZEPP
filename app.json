@@ -17,7 +17,7 @@
   "targets": {
     "common": {
       "module": {
-        "page": { "pages": ["page/profile"] },
+        "page": { "pages": ["page/profile", "page/heatmap"] },
         "app-side": { "path": "app-side/index" },
         "setting": { "path": "setting/index" }
       },
