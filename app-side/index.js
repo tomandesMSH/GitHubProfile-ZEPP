@@ -4,6 +4,7 @@ import { encodeBase64 } from '../shared/b64'
 import {
   GITHUB_API_ORIGIN,
   GITHUB_GRAPHQL_URL,
+  REPO_CHOICES_QUERY,
   STARS_PAGE_QUERY,
   buildProfileQuery,
   clockLabel,
@@ -15,6 +16,7 @@ import {
 } from '../shared/github'
 import {
   actionsRunsPath,
+  compactChoices,
   compactRepo,
   diffSnapshots,
   formatChanges,
@@ -33,6 +35,9 @@ const KEY_REPOS = 'repos' // JSON array of "name" / "owner/name"; empty = most r
 const KEY_REPO_STATUS = 'repoStatus' // JSON { ok, text, time }
 const KEY_SNAPSHOT = 'repoSnapshot' // counts from the previous sync, for "new since last check"
 const KEY_ACTIONS_CACHE = 'actionsCache' // { "owner/name": { etag, run } }
+const KEY_CHOICES = 'repoChoices' // JSON { login, time, repos: [{ n, s, fork, arch }] } for the settings picker
+const KEY_CHOICES_REQUEST = 'repoChoicesRequest' // set by the settings page to ask for the list
+const KEY_CHOICES_STATUS = 'repoChoicesStatus' // JSON { ok, text, time }
 
 const STAR_PAGES_MAX = 10 // 1,000 repos is plenty
 const LOW_RATE = 100 // warn in settings below this many requests left
@@ -147,6 +152,40 @@ AppSideService(
       }
     },
 
+    // The settings page cannot call GitHub, so it asks us: it sets
+    // repoChoicesRequest (or the username/token changes) and we fill repoChoices.
+    // Other keys are ignored, so writing our own keys never loops.
+    onSettingsChange(change) {
+      const key = change && change.key
+      if (key === KEY_CHOICES_REQUEST || key === KEY_USERNAME || key === KEY_TOKEN) {
+        this.loadRepoChoices().catch((err) => this.setStatus(KEY_CHOICES_STATUS, false, errText(err)))
+      }
+    },
+
+    saveChoices(login, connection) {
+      this.settings.setItem(
+        KEY_CHOICES,
+        JSON.stringify({ login: login.toLowerCase(), time: Date.now(), repos: compactChoices(connection) }),
+      )
+    },
+
+    async loadRepoChoices() {
+      const login = normalizeLogin(this.settings.getItem(KEY_USERNAME))
+      const token = String(this.settings.getItem(KEY_TOKEN) || '').trim()
+      if (!login || !token) return
+      if (this.choicesBusy) return
+      this.choicesBusy = true
+      try {
+        this.setStatus(KEY_CHOICES_STATUS, true, 'Loading…')
+        const data = await this.githubGraphQL(token, REPO_CHOICES_QUERY, { login })
+        if (!data.user) throw new Error('GitHub user "' + login + '" not found')
+        this.saveChoices(login, data.user.choices)
+        this.setStatus(KEY_CHOICES_STATUS, true, 'Loaded ' + data.user.choices.nodes.length + ' repositories')
+      } finally {
+        this.choicesBusy = false
+      }
+    },
+
     setStatus(key, ok, text) {
       this.settings.setItem(key, JSON.stringify({ ok, text, time: timeLabel() }))
     },
@@ -195,6 +234,7 @@ AppSideService(
       const data = await this.githubGraphQL(token, query, variables)
       if (!data.user) throw new Error('GitHub user "' + login + '" not found')
       let rate = data.rateLimit
+      if (data.user.choices) this.saveChoices(login, data.user.choices) // keeps the settings picker fresh
 
       // Total stars: rarely needs more than the first page.
       let stars = sumStars(data.user.stars.nodes)
