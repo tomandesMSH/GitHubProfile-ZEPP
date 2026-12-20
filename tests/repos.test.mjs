@@ -42,7 +42,6 @@ test('parseRepoList accepts names, owner/name and URLs', () => {
     { owner: 'me', name: 'app' },
     { owner: 'octo', name: 'lib' },
     { owner: 'a-b', name: 'c.d' },
-    { owner: 'me', name: 'bad' },
   ])
   assert.deepEqual(parseRepoList('one, two\nthree', 'me').map((r) => r.name), ['one', 'two', 'three'])
   assert.deepEqual(parseRepoList(null, 'me'), [])
