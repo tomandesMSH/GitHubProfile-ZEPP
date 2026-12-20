@@ -2,17 +2,40 @@ import { BaseSideService } from '@zeppos/zml/base-side'
 import { isAvatarUrl, withAvatarSize } from '../shared/avatar'
 import { encodeBase64 } from '../shared/b64'
 import {
+  GITHUB_API_ORIGIN,
   GITHUB_GRAPHQL_URL,
-  PROFILE_QUERY,
+  STARS_PAGE_QUERY,
+  buildProfileQuery,
+  clockLabel,
   compactProfile,
   describeGraphQLFailure,
+  getHeader,
   normalizeLogin,
+  rateLimitFailure,
 } from '../shared/github'
+import {
+  actionsRunsPath,
+  compactRepo,
+  diffSnapshots,
+  formatChanges,
+  makeSnapshot,
+  missingRepo,
+  parseRepoList,
+  runFromResponse,
+  sumStars,
+} from '../shared/repos'
 
 const KEY_USERNAME = 'username'
 const KEY_TOKEN = 'token'
 const KEY_STATUS = 'status' // JSON { ok, text, time }
 const KEY_AVATAR_STATUS = 'avatarStatus' // JSON { ok, text, time }
+const KEY_REPOS = 'repos' // JSON array of "name" / "owner/name"; empty = most recently pushed
+const KEY_REPO_STATUS = 'repoStatus' // JSON { ok, text, time }
+const KEY_SNAPSHOT = 'repoSnapshot' // counts from the previous sync, for "new since last check"
+const KEY_ACTIONS_CACHE = 'actionsCache' // { "owner/name": { etag, run } }
+
+const STAR_PAGES_MAX = 10 // 1,000 repos is plenty
+const LOW_RATE = 100 // warn in settings below this many requests left
 
 const AVATAR_SRC = 'data://download/gh-avatar-src'
 const AVATAR_OUT = 'data://download/gh-avatar.png'
@@ -52,6 +75,14 @@ function toBytes(data) {
     return out
   }
   return null
+}
+
+function readJSON(settings, key) {
+  try {
+    return JSON.parse(settings.getItem(key) || 'null')
+  } catch (e) {
+    return null
+  }
 }
 
 function errText(err) {
@@ -120,22 +151,33 @@ AppSideService(
       this.settings.setItem(key, JSON.stringify({ ok, text, time: timeLabel() }))
     },
 
-    // The single place where the token is attached to a request, and the URL
-    // is a constant: the token can only ever go to api.github.com.
-    async githubGraphQL(token, query, variables) {
-      const res = await this.fetch({
-        url: GITHUB_GRAPHQL_URL,
-        method: 'POST',
+    // The single place where the token is attached to a request. The origin is
+    // a constant and `path` must be a plain path, so the token can only ever
+    // go to api.github.com.
+    async githubRequest(token, path, { method = 'GET', body, headers = {}, timeout = 20000 } = {}) {
+      if (typeof path !== 'string' || !/^\/[A-Za-z0-9/._?=&-]*$/.test(path)) throw new Error('Refusing request path')
+      const url = GITHUB_API_ORIGIN + path
+      return this.fetch({
+        url,
+        method,
         headers: {
           Authorization: 'bearer ' + token,
-          'Content-Type': 'application/json',
           'User-Agent': 'zepp-github-profile',
+          ...headers,
         },
+        body,
+        timeout,
+      })
+    },
+
+    async githubGraphQL(token, query, variables) {
+      const res = await this.githubRequest(token, GITHUB_GRAPHQL_URL.slice(GITHUB_API_ORIGIN.length), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ query, variables }),
-        timeout: 20000,
       })
       const body = parseBody(res.body)
-      const failure = describeGraphQLFailure(res.status, body)
+      const failure = describeGraphQLFailure(res.status, body, res.headers)
       if (failure) throw new Error(failure)
       if (!body || !body.data) throw new Error('Empty response from GitHub')
       return body.data
@@ -147,12 +189,125 @@ AppSideService(
       const token = String(this.settings.getItem(KEY_TOKEN) || '').trim()
       if (!token) throw new Error('Add a GitHub token in the Zepp app settings')
 
-      const data = await this.githubGraphQL(token, PROFILE_QUERY, { login })
+      // One GraphQL request: profile, calendar, stars, repos, rate limit.
+      const specs = parseRepoList(this.settings.getItem(KEY_REPOS), login)
+      const { query, variables } = buildProfileQuery(login, specs)
+      const data = await this.githubGraphQL(token, query, variables)
       if (!data.user) throw new Error('GitHub user "' + login + '" not found')
+      let rate = data.rateLimit
 
-      const profile = { ...compactProfile(data.user), fetchedAt: Date.now() }
-      this.setStatus(KEY_STATUS, true, 'Synced @' + profile.login + ' · ' + profile.total + ' contributions in the last year')
+      // Total stars: rarely needs more than the first page.
+      let stars = sumStars(data.user.stars.nodes)
+      let page = data.user.stars
+      for (let i = 1; i < STAR_PAGES_MAX && page.pageInfo.hasNextPage; i++) {
+        const last = page.nodes[page.nodes.length - 1]
+        if (!last || !last.stargazerCount) break // sorted by stars: the rest have none
+        try {
+          const more = await this.githubGraphQL(token, STARS_PAGE_QUERY, { login, after: page.pageInfo.endCursor })
+          page = more.user.stars
+          rate = more.rateLimit || rate
+          stars += sumStars(page.nodes)
+        } catch (e) {
+          break // keep the partial total
+        }
+      }
+
+      const entries = specs.length
+        ? specs.map((spec, i) => (data['p' + i] ? { node: data['p' + i] } : { spec }))
+        : ((data.user.recent && data.user.recent.nodes) || []).map((node) => ({ node }))
+      const nodes = entries.filter((e) => e.node).map((e) => e.node)
+
+      const actions = await this.getActionsRuns(token, nodes)
+      const repos = entries.map((e) => (e.node ? compactRepo(e.node, actions.runs[e.node.nameWithOwner]) : missingRepo(e.spec)))
+
+      // Compare with the previous sync, then remember this one.
+      const snapshot = makeSnapshot(login, stars, nodes, actions.runs)
+      const changes = diffSnapshots(readJSON(this.settings, KEY_SNAPSHOT), snapshot)
+      this.settings.setItem(KEY_SNAPSHOT, JSON.stringify(snapshot))
+
+      const profile = {
+        ...compactProfile(data.user),
+        stars,
+        repos,
+        changes,
+        actionsNote: actions.note,
+        fetchedAt: Date.now(),
+      }
+
+      let syncText = 'Synced @' + profile.login + ' · ' + profile.total + ' contributions in the last year'
+      if (rate && rate.remaining < LOW_RATE) {
+        syncText += ' · only ' + rate.remaining + ' API requests left until ' + clockLabel(Date.parse(rate.resetAt))
+      }
+      this.setStatus(KEY_STATUS, true, syncText)
+
+      const missing = repos.filter((r) => r.missing).map((r) => r.id)
+      const change = changes.first ? 'first check' : formatChanges(changes) || 'no changes'
+      let repoText = repos.length + ' repos · ' + change
+      if (missing.length) repoText += ' · not found: ' + missing.join(', ')
+      if (actions.note) repoText += ' · ' + actions.note
+      this.setStatus(KEY_REPO_STATUS, !missing.length && !actions.note, repoText)
       return profile
+    },
+
+    // Latest Actions run per repo, one REST request each, in parallel.
+    // ETags make unchanged answers a 304, which GitHub does not count against
+    // the rate limit. On a rate limit the cached result is reused.
+    async getActionsRuns(token, nodes) {
+      const cache = readJSON(this.settings, KEY_ACTIONS_CACHE) || {}
+      const next = {}
+      const runs = {}
+      let limited = null
+      let failures = 0
+
+      await Promise.all(
+        nodes.map(async (node) => {
+          const id = node.nameWithOwner
+          const cached = cache[id]
+          const path = actionsRunsPath(node.owner.login, node.name)
+          if (!path) return
+          try {
+            const res = await this.githubRequest(token, path, {
+              headers: {
+                Accept: 'application/vnd.github+json',
+                'X-GitHub-Api-Version': '2022-11-28',
+                ...(cached && cached.etag ? { 'If-None-Match': cached.etag } : {}),
+              },
+              timeout: 15000,
+            })
+            const body = parseBody(res.body)
+            if (res.status === 304 && cached) {
+              runs[id] = cached.run
+              next[id] = cached
+              return
+            }
+            const rl = rateLimitFailure(res.status, body, res.headers)
+            if (rl) {
+              limited = rl
+              throw new Error('rate limited')
+            }
+            if (res.status === 404) {
+              // Actions disabled, or no access to this repo's runs.
+              runs[id] = { id: 0, state: 'none', conclusion: '' }
+              return
+            }
+            if (!(res.status >= 200 && res.status < 300)) throw new Error('HTTP ' + res.status)
+            runs[id] = runFromResponse(body)
+            next[id] = { etag: getHeader(res.headers, 'etag') || '', run: runs[id] }
+          } catch (e) {
+            if (!limited) failures++
+            if (cached) {
+              runs[id] = cached.run
+              next[id] = cached
+            } else runs[id] = { id: 0, state: 'unk', conclusion: '' }
+          }
+        }),
+      )
+
+      this.settings.setItem(KEY_ACTIONS_CACHE, JSON.stringify(next))
+      let note = ''
+      if (limited) note = 'Build status not updated: ' + limited.message.replace(/^GitHub /, '')
+      else if (failures) note = 'Build status unavailable for ' + failures + ' repo' + (failures === 1 ? '' : 's')
+      return { runs, note }
     },
 
     downloadTo(url, filePath) {
