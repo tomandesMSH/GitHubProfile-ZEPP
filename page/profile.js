@@ -2,11 +2,13 @@ import { createWidget, widget, prop, align } from '@zos/ui'
 import { push } from '@zos/router'
 import { showToast } from '@zos/interaction'
 import { BasePage } from '@zeppos/zml/base-page'
+import { firstWeek } from '../shared/grid'
 import {
   COLORS,
   button,
   card,
   clock,
+  createGrid,
   font,
   formatCount,
   getScreen,
@@ -137,6 +139,8 @@ Page(
       this.followers = stat(L.cards[0], COLORS.text, 'followers')
       this.contribs = stat(L.cards[1], COLORS.accent, 'this year')
 
+      if (L.grid) this.grid = createGrid(L.grid)
+
       button({ ...L.buttons[0], text: 'Heatmap', text_size: L.btnSize, primary: true, onTap: () => push({ url: 'page/heatmap' }) })
       this.refreshBtn = button({ ...L.buttons[1], text: 'Refresh', text_size: L.btnSize, onTap: () => this.refresh(true) })
 
@@ -153,6 +157,7 @@ Page(
       this.followers.num.setProperty(prop.TEXT, formatCount(p.followers))
       this.contribs.num.setProperty(prop.TEXT, formatCount(p.ytd))
       this.contribs.cap.setProperty(prop.TEXT, p.year ? 'in ' + p.year : 'this year')
+      if (this.grid && p.levels) this.grid.draw(p.levels, firstWeek(p.levels, this.L.grid.weeks, 0))
       if (p.fetchedAt) this.setStatus('Updated ' + clock(p.fetchedAt))
     },
 
