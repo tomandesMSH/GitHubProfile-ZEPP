@@ -196,10 +196,10 @@ Page(
         saveProfile(profile)
         this.render(profile)
 
-        // Only fetch the avatar again when it changed.
+        // Re-send the avatar when it changed, was never confirmed, or on a manual refresh.
         const key = profile.avatarUrl + '#' + this.avatarSize
         const avatar = loadAvatar()
-        if (!avatar || avatar.key !== key) this.requestAvatar(profile.avatarUrl, key)
+        if (manual || !avatar || avatar.key !== key) this.requestAvatar(profile.avatarUrl, key)
       } catch (e) {
         if (!this.state.alive) return
         const msg = (e && e.message) || String(e)
