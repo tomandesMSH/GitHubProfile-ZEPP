@@ -1,4 +1,5 @@
 import { createWidget, widget, prop, align, text_style } from '@zos/ui'
+import { push } from '@zos/router'
 import { onDigitalCrown, offDigitalCrown, KEY_HOME } from '@zos/interaction'
 import { COLORS, button, createGrid, font, formatCount, getScreen, hideStatusBar, label, loadProfile } from './common'
 import { LEVEL_COLORS, clampOffset, firstWeek, maxOffset, monthLabels, rangeLabel } from '../shared/grid'
@@ -16,10 +17,14 @@ function layout(s) {
   const subH = Math.round(h * 0.055)
   const headerBottom = top + titleH + subH
 
+  // Bottom row: ‹ | Repos | ›  (arrows scroll the grid, Repos opens the list).
   const btnH = Math.round(h * 0.11)
-  const btnGap = Math.round(w * 0.03)
-  const btnW = round ? Math.round(w * 0.27) : Math.floor((w - 2 * m - btnGap) / 2)
+  const btnGap = Math.round(w * 0.025)
   const btnY = round ? Math.round(h * 0.75) : h - Math.round(w * 0.06) - btnH
+  const rowW = round ? Math.round(w * 0.66) : w - 2 * m
+  const arrowW = Math.round(rowW * 0.22)
+  const midW = rowW - 2 * arrowW - 2 * btnGap
+  const rowX = Math.round((w - rowW) / 2)
 
   const weeks = round ? (w < 420 ? 13 : 14) : w < 360 ? 14 : 16
   const dowW = Math.round(w * 0.055)
@@ -44,15 +49,11 @@ function layout(s) {
     m, top, titleH, subH, round,
     weeks, pitch, cell, gridX, gridY, gridW, gridH, dowW, monthH,
     legendY: gridY + gridH + legendGap, legendH,
-    buttons: round
-      ? [
-          { x: Math.round(w / 2 - btnGap / 2 - btnW), y: btnY, w: btnW, h: btnH },
-          { x: Math.round(w / 2 + btnGap / 2), y: btnY, w: btnW, h: btnH },
-        ]
-      : [
-          { x: m, y: btnY, w: btnW, h: btnH },
-          { x: m + btnW + btnGap, y: btnY, w: btnW, h: btnH },
-        ],
+    buttons: {
+      older: { x: rowX, y: btnY, w: arrowW, h: btnH },
+      repos: { x: rowX + arrowW + btnGap, y: btnY, w: midW, h: btnH },
+      newer: { x: rowX + rowW - arrowW, y: btnY, w: arrowW, h: btnH },
+    },
   }
 }
 
@@ -148,8 +149,9 @@ Page({
 
     // Navigation: both always visible; the unavailable direction is dimmed.
     const btnSize = font(s, 0.045)
-    this.olderBtn = button({ ...L.buttons[0], text: '‹ Older', text_size: btnSize, onTap: () => this.scrollBy(PAGE_STEP) })
-    this.newerBtn = button({ ...L.buttons[1], text: 'Newer ›', text_size: btnSize, onTap: () => this.scrollBy(-PAGE_STEP) })
+    this.olderBtn = button({ ...L.buttons.older, text: '‹', text_size: Math.round(btnSize * 1.4), onTap: () => this.scrollBy(PAGE_STEP) })
+    button({ ...L.buttons.repos, text: 'Repos', text_size: btnSize, primary: true, onTap: () => push({ url: 'page/repos' }) })
+    this.newerBtn = button({ ...L.buttons.newer, text: '›', text_size: Math.round(btnSize * 1.4), onTap: () => this.scrollBy(-PAGE_STEP) })
 
     this.redraw()
 

@@ -255,7 +255,10 @@ Page(
         if (!this.state.alive) return
         const msg = (e && e.message) || String(e)
         const offline = /timeout|disconnect|connect/i.test(msg)
-        this.setStatus(offline ? 'Phone not reachable' : 'Sync failed', true)
+        const limited = /rate limit/i.test(msg)
+        // Rate limits: "GitHub rate limit reached. Try again after 14:32." -> "Rate limited until 14:32"
+        const until = (msg.match(/after (\d\d:\d\d)/) || [])[1]
+        this.setStatus(offline ? 'Phone not reachable' : limited ? 'Rate limited' + (until ? ' until ' + until : '') : 'Sync failed', true)
         if (manual || !offline) showToast({ content: msg })
       } finally {
         this.state.busy = false
