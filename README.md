@@ -70,7 +70,16 @@ npm install
 
 `app.json` ships with the placeholder `"appId": 20001`. To install on a real device, create a mini program in the [Zepp Open Platform console](https://console.zepp.com) and put its app ID in `app.json` → `app.appId`.
 
-### 4. Run it
+### 4. Create a GitHub token
+
+The GitHub GraphQL API always requires authentication, even for public data. Either kind works:
+
+- **Fine-grained token (recommended):** GitHub → Settings → Developer settings → Personal access tokens → *Fine-grained tokens* → *Generate new token*. Set *Repository access* to **Public repositories** and add **no permissions**. Public profile and contribution data are readable without any.
+- **Classic token:** check **no scopes**, or only `read:user`.
+
+Set an expiry you're comfortable with. When the token expires, the watch shows *Token rejected by GitHub (401)*.
+
+### 5. Run it
 
 ```sh
 zeus dev        # Simulator (start the Zepp OS Simulator first)
@@ -78,7 +87,7 @@ zeus preview    # Real watch: log in, then scan the QR code with the Zepp app (P
 zeus build      # Produces dist/*.zab
 ```
 
-### 5. Configure on the phone
+### 6. Configure on the phone
 
 In the Zepp app, open the mini program's settings (Profile → your watch → App Settings → **GitHub Profile**):
 
