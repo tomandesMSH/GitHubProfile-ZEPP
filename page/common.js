@@ -133,6 +133,7 @@ export function createGrid({ x, y, weeks, pitch, cell }) {
 const KEY_PROFILE = 'profile'
 const KEY_AVATAR = 'avatar'
 const KEY_SELECTED_REPO = 'selectedRepo'
+const KEY_QR_TARGET = 'qrTarget'
 
 let storage = null
 function store() {
@@ -174,6 +175,15 @@ export function selectRepo(id) {
 
 export function selectedRepo() {
   return store().getItem(KEY_SELECTED_REPO) || ''
+}
+
+/** What the QR page links to: "owner/name" for a repo, '' for the profile. */
+export function setQrTarget(repoId) {
+  store().setItem(KEY_QR_TARGET, repoId || '')
+}
+
+export function qrTarget() {
+  return store().getItem(KEY_QR_TARGET) || ''
 }
 
 /** Short strong buzz; silently skipped on devices without a motor. */

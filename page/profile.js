@@ -21,6 +21,7 @@ import {
   loadProfile,
   saveAvatar,
   saveProfile,
+  setQrTarget,
   vibrate,
 } from './common'
 
@@ -163,6 +164,7 @@ Page(
       onGesture({
         callback: (event) => {
           if (event !== GESTURE_LEFT) return false
+          setQrTarget('')
           push({ url: 'page/qr' })
           return true
         },
